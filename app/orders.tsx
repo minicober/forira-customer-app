@@ -71,6 +71,24 @@ export default function OrdersScreen() {
     return () => clearInterval(timer);
   }, [loadOrders]);
 
+  function confirmCancel(orderId: string) {
+    Alert.alert("إلغاء الطلب", "هل تريد إلغاء الطلب؟", [
+      { text: "رجوع", style: "cancel" },
+      { text: "إلغاء الطلب", style: "destructive", onPress: async () => {
+        const { data, error } = await supabase.rpc("cancel_customer_pending_order", { p_order_id: orderId });
+        if (error) {
+          Alert.alert("تعذر الإلغاء", "قد يكون الكابتن قبل الطلب بالفعل. حدّث الحالة وحاول مرة أخرى.");
+          return;
+        }
+        if (!data) {
+          Alert.alert("لا يمكن الإلغاء", "الطلب لم يعد في حالة انتظار كابتن.");
+          return;
+        }
+        await loadOrders(true);
+      }}
+    ]);
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadOrders(true)} tintColor={BLUE} />}>
@@ -102,6 +120,11 @@ export default function OrdersScreen() {
               <Text style={styles.meta}>{Number(order.route_distance_km).toFixed(2)} كم</Text>
               <Text style={styles.meta}>{order.payment_method === "instapay" ? "InstaPay" : "كاش"} · {order.payment_status === "confirmed" ? "تم تأكيد الدفع" : "لم يُسدد بعد"}</Text>
             </View>
+            {order.status === "pending" ? (
+              <Pressable style={styles.cancelButton} onPress={() => confirmCancel(order.id)}>
+                <Text style={styles.cancelText}>إلغاء الطلب</Text>
+              </Pressable>
+            ) : null}
             {captainDetails[order.id]?.available && captainDetails[order.id]?.captain ? (
               <View style={styles.captainCard}>
                 <Text style={styles.captainHeading}>بيانات الكابتن</Text>
@@ -147,6 +170,8 @@ const styles = StyleSheet.create({
   address: { color: NAVY, textAlign: "right", fontSize: 12, lineHeight: 22 },
   bottomRow: { flexDirection: "row-reverse", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "#EDF0F4", marginTop: 10, paddingTop: 10 },
   meta: { color: MUTED, fontSize: 11 },
+  cancelButton: { alignSelf: "flex-end", borderWidth: 1, borderColor: "#B44B52", borderRadius: 10, paddingHorizontal: 15, paddingVertical: 8, marginTop: 10 },
+  cancelText: { color: "#A33F46", fontWeight: "800", fontSize: 11 },
   captainCard: { backgroundColor: "#F4F6FA", borderRadius: 13, padding: 12, marginTop: 12 },
   captainHeading: { color: NAVY, textAlign: "right", fontWeight: "900", fontSize: 12 },
   captainName: { color: NAVY, textAlign: "right", fontWeight: "900", marginTop: 7 },
