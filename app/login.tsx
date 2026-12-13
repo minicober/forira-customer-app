@@ -122,7 +122,7 @@ export default function LoginScreen() {
               <TextInput value={fullName} onChangeText={setFullName} placeholder="اكتب اسمك" placeholderTextColor="#929BAD" style={styles.input} textAlign="right" />
             </> : null}
             <Text style={styles.label}>البريد الإلكتروني أو رقم الموبايل</Text>
-            <TextInput value={identifier} onChangeText={setIdentifier} placeholder="example@mail.com أو 010..." placeholderTextColor="#929BAD" style={styles.input} textAlign="right" autoCapitalize="none" keyboardType="email-address" />
+            <TextInput value={identifier} onChangeText={setIdentifier} placeholder="example@mail.com أو 010..." placeholderTextColor="#929BAD" style={styles.input} textAlign="right" autoCapitalize="none" keyboardType={identifier.includes("@") ? "email-address" : "phone-pad"} />
             <Text style={styles.label}>كلمة المرور</Text>
             <TextInput value={password} onChangeText={setPassword} placeholder="6 أحرف أو أرقام على الأقل" placeholderTextColor="#929BAD" style={styles.input} textAlign="right" secureTextEntry />
             <Pressable disabled={loading} onPress={submit} style={[styles.primary, loading && styles.disabled]}>
