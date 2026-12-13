@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { router } from "expo-router";
 import {
   SafeAreaView,
   ScrollView,
@@ -36,10 +37,10 @@ export default function HomeScreen() {
             <View style={[styles.road, styles.roadTwo]} />
             <View style={[styles.road, styles.roadThree]} />
             <View style={styles.mapPin}><Text style={styles.pinText}>●</Text></View>
-            <View style={styles.mapLabel}><Text style={styles.mapLabelText}>موقعك على الخريطة</Text></View>
+            <View style={styles.mapLabel}><Text style={styles.mapLabelText}>معاينة شكل الخريطة</Text></View>
           </View>
           <View style={styles.mapFooter}>
-            <Text style={styles.mapFooterText}>حدد نقطة الانطلاق والوجهة</Text>
+            <Text style={styles.mapFooterText}>الخريطة الحقيقية سيتم ربطها في المرحلة التالية</Text>
             <Text style={styles.mapFooterIcon}>⌖</Text>
           </View>
         </View>
@@ -69,11 +70,11 @@ export default function HomeScreen() {
             <Text style={styles.fieldDestination}>●</Text>
             <TextInput value={destination} onChangeText={setDestination} placeholder="رايح فين؟" placeholderTextColor="#929BAD" style={styles.field} textAlign="right" />
           </View>
-          <Pressable style={styles.primaryButton}>
-            <Text style={styles.primaryButtonText}>تأكيد المواقع والمتابعة</Text>
+          <Pressable onPress={() => router.push("/payment")} style={styles.primaryButton}>
+            <Text style={styles.primaryButtonText}>عرض طرق الدفع (معاينة)</Text>
             <Text style={styles.buttonArrow}>←</Text>
           </Pressable>
-          <Text style={styles.priceNote}>التعريفة: ١٥ جنيه فتح العداد + ٥ جنيه لكل كم · حد أدنى ٢٠ جنيه</Text>
+          <Text style={styles.priceNote}>التعريفة الموحدة: ١٥ جنيه فتح العداد + ٥ جنيه لكل كم · حد أدنى ٢٠ جنيه</Text>
         </View>
 
         <View style={styles.bottomLinks}>
@@ -105,7 +106,7 @@ const styles = StyleSheet.create({
   mapLabel: { position: "absolute", top: 116, left: "35%", backgroundColor: "#FFFFFF", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
   mapLabelText: { color: NAVY, fontSize: 11, fontWeight: "700" },
   mapFooter: { height: 42, backgroundColor: "#FFFFFF", flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14 },
-  mapFooterText: { color: NAVY, fontSize: 12, fontWeight: "600" },
+  mapFooterText: { color: NAVY, fontSize: 10, fontWeight: "600" },
   mapFooterIcon: { color: BLUE, fontSize: 23 },
   sectionTitle: { color: NAVY, fontSize: 18, fontWeight: "800", textAlign: "right", marginBottom: 12 },
   typeRow: { flexDirection: "row-reverse", gap: 12, marginBottom: 20 },
