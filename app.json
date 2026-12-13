@@ -16,7 +16,6 @@
           "cameraPermission": "السماح لفوريرا بتصوير الطرد بالكاميرا."
         }
       ],
-      "react-native-maps",
       [
         "expo-location",
         {
