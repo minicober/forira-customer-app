@@ -10,13 +10,21 @@ const MUTED = "#778197";
 
 type Mode = "login" | "signup";
 
+function cleanPhone(value: string) {
+  return value
+    .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[\\s()\\-]/g, "");
+}
 function isEgyptianPhone(value: string) {
-  return /^(?:\+20|0020|0)?1[0125]\d{8}$/.test(value.replace(/[\s-]/g, ""));
+  return /^(?:(?:\\+?20)|0020|0)?1[0125]\\d{8}$/.test(cleanPhone(value));
 }
 function normalizeEgyptianPhone(value: string) {
-  const digits = value.replace(/[\s-]/g, "").replace(/^0020/, "+20");
-  if (digits.startsWith("+20")) return digits;
-  if (digits.startsWith("0")) return "+20" + digits.slice(1);
+  let digits = cleanPhone(value);
+  if (digits.startsWith("0020")) digits = digits.slice(4);
+  else if (digits.startsWith("+20")) digits = digits.slice(3);
+  else if (digits.startsWith("20") && digits.length === 12) digits = digits.slice(2);
+  else if (digits.startsWith("0")) digits = digits.slice(1);
   return "+20" + digits;
 }
 function isEmail(value: string) {
