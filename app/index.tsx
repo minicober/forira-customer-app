@@ -2,7 +2,6 @@ import { useState } from "react";
 import { router } from "expo-router";
 import * as Location from "expo-location";
 import { supabase } from "../src/lib/supabase";
-import MapView, { Marker, MapPressEvent, Region, UrlTile } from "react-native-maps";
 import {
   Alert,
   SafeAreaView,
@@ -41,7 +40,6 @@ export default function HomeScreen() {
   const [pickupPoint, setPickupPoint] = useState<Point | null>(null);
   const [destinationPoint, setDestinationPoint] = useState<Point | null>(null);
   const [selecting, setSelecting] = useState<"pickup" | "destination">("pickup");
-  const [region, setRegion] = useState<Region>(ALEXANDRIA);
   const [locating, setLocating] = useState(false);
   const [resolvingAddress, setResolvingAddress] = useState(false);
   const [quoteLoading, setQuoteLoading] = useState(false);
@@ -74,17 +72,12 @@ export default function HomeScreen() {
       }
       const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const point = { latitude: current.coords.latitude, longitude: current.coords.longitude };
-      setRegion({ ...point, latitudeDelta: 0.018, longitudeDelta: 0.018 });
       await setPointFromMap(point);
     } catch {
       Alert.alert("تعذر تحديد الموقع", "تأكد من تشغيل GPS ثم حاول مرة أخرى.");
     } finally {
       setLocating(false);
     }
-  }
-
-  function onMapPress(event: MapPressEvent) {
-    void setPointFromMap(event.nativeEvent.coordinate);
   }
 
   return (
@@ -98,34 +91,9 @@ export default function HomeScreen() {
           <Pressable onPress={() => router.push("/profile")} style={styles.avatar}><Text style={styles.avatarText}>ف</Text></Pressable>
         </View>
 
-        <View style={styles.mapPanel}>
-          <MapView
-            style={StyleSheet.absoluteFill}
-            initialRegion={ALEXANDRIA}
-            mapType="none"
-            region={region}
-            onRegionChangeComplete={setRegion}
-            onPress={onMapPress}
-            showsUserLocation
-            showsMyLocationButton={false}
-            toolbarEnabled={false}
-            loadingEnabled
-          >
-            <UrlTile
-              urlTemplate={`https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png${process.env.EXPO_PUBLIC_CARTO_BASEMAP_KEY ? `?key=${process.env.EXPO_PUBLIC_CARTO_BASEMAP_KEY}` : ""}`}
-              maximumZ={20}
-              flipY={false}
-            />
-            {pickupPoint ? <Marker coordinate={pickupPoint} title="مكان الاستلام" pinColor={BLUE} /> : null}
-            {destinationPoint ? <Marker coordinate={destinationPoint} title="الوجهة" pinColor={GOLD} /> : null}
-          </MapView>
-          <View style={styles.mapAttribution}><Text style={styles.mapAttributionText}>© OpenStreetMap contributors · © CARTO</Text></View>
-          <View style={styles.mapHint}>
-            <Text style={styles.mapHintText}>اضغط على الخريطة لتحديد {selecting === "pickup" ? "مكان الاستلام" : "الوجهة"}</Text>
-          </View>
-          <Pressable style={styles.locateButton} onPress={useMyLocation} disabled={locating}>
-            {locating ? <ActivityIndicator color={NAVY} /> : <Text style={styles.locateIcon}>⌖</Text>}
-          </Pressable>
+        <View style={[styles.mapPanel, { alignItems: "center", justifyContent: "center", backgroundColor: "#E8EDF5" }]}>
+          <Text style={{ color: NAVY, fontSize: 18, fontWeight: "800" }}>اختبار تشغيل بدون الخريطة</Text>
+          <Text style={{ color: MUTED, marginTop: 8, textAlign: "center" }}>نعزل مكوّن الخرائط مؤقتًا لمعرفة هل هو سبب إغلاق التطبيق.</Text>
         </View>
 
         <Text style={styles.sectionTitle}>هتحتاج إيه النهارده؟</Text>
