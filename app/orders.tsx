@@ -11,6 +11,7 @@ const MUTED = "#778197";
 
 type Order = {
   id: string;
+  captain_id: string | null;
   order_type: "parcel" | "person";
   pickup_address: string;
   dropoff_address: string;
@@ -44,6 +45,8 @@ export default function OrdersScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [captainDetails, setCaptainDetails] = useState<Record<string, CaptainDetails>>({});
+  const [ratedOrderIds, setRatedOrderIds] = useState<string[]>([]);
+  const [ratingBusy, setRatingBusy] = useState<string | null>(null);
 
   const loadOrders = useCallback(async (pull = false) => {
     if (pull) setRefreshing(true); else setLoading(true);
@@ -52,13 +55,18 @@ export default function OrdersScreen() {
       if (authError) throw authError;
       if (!auth.user) { router.replace("/login"); return; }
       const { data, error } = await supabase.from("delivery_orders")
-        .select("id,order_type,pickup_address,pickup_lat,pickup_lng,dropoff_address,dropoff_lat,dropoff_lng,route_distance_km,fare_egp,payment_method,payment_status,status,created_at")
+        .select("id,captain_id,order_type,pickup_address,pickup_lat,pickup_lng,dropoff_address,dropoff_lat,dropoff_lng,route_distance_km,fare_egp,payment_method,payment_status,status,created_at")
         .eq("customer_id", auth.user.id)
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
       const nextOrders = (data ?? []) as Order[];
       setOrders(nextOrders);
+      const completedIds = nextOrders.filter(o => o.status === "completed").map(o => o.id);
+      if (completedIds.length) {
+        const { data: ratings } = await supabase.from("captain_ratings").select("order_id").in("order_id", completedIds);
+        setRatedOrderIds((ratings ?? []).map((r: { order_id: string }) => r.order_id));
+      } else setRatedOrderIds([]);
       const active = nextOrders.filter(o => ["accepted", "at_pickup", "picked_up", "in_progress"].includes(o.status));
       const details = await Promise.all(active.map(async order => {
         const { data: detail } = await supabase.rpc("get_customer_order_captain_details", { p_order_id: order.id });
@@ -90,6 +98,22 @@ export default function OrdersScreen() {
         Alert.alert("تم إبلاغ الكابتن", "تم تسجيل بلاغ التحويل. يظل الدفع غير مؤكد حتى يؤكد الكابتن استلامه بنفسه.");
       }}
     ]);
+  }
+
+  async function submitCaptainRating(orderId: string, captainId: string, rating: number) {
+    if (ratingBusy) return;
+    setRatingBusy(orderId);
+    const { data: auth } = await supabase.auth.getUser();
+    const { error } = await supabase.from("captain_ratings").insert({
+      order_id: orderId, captain_id: captainId, customer_id: auth.user?.id, rating
+    });
+    setRatingBusy(null);
+    if (error) {
+      Alert.alert("تعذر حفظ التقييم", error.code === "23505" ? "تم تقييم هذا الطلب من قبل." : "حاول مرة أخرى بعد قليل.");
+      return;
+    }
+    setRatedOrderIds(current => [...current, orderId]);
+    Alert.alert("شكرًا لتقييمك", "تم إرسال تقييمك للكابتن.");
   }
 
   function confirmCancel(orderId: string) {
@@ -145,6 +169,24 @@ export default function OrdersScreen() {
               <Pressable style={styles.cancelButton} onPress={() => confirmCancel(order.id)}>
                 <Text style={styles.cancelText}>إلغاء الطلب</Text>
               </Pressable>
+            ) : null}
+            {order.status === "completed" && order.captain_id ? (
+              <View style={styles.ratingBox}>
+                {ratedOrderIds.includes(order.id) ? (
+                  <Text style={styles.ratedText}>شكرًا، تم تسجيل تقييمك لهذا الكابتن</Text>
+                ) : (
+                  <>
+                    <Text style={styles.ratingTitle}>قيّم تجربتك مع الكابتن</Text>
+                    <View style={styles.ratingStars}>
+                      {[1, 2, 3, 4, 5].map(star => (
+                        <Pressable key={star} disabled={ratingBusy === order.id} onPress={() => submitCaptainRating(order.id, order.captain_id!, star)} style={styles.starButton}>
+                          <Text style={styles.starText}>★ {star}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </>
+                )}
+              </View>
             ) : null}
             {captainDetails[order.id]?.available && captainDetails[order.id]?.captain ? (
               <View style={styles.captainCard}>
@@ -222,6 +264,12 @@ const styles = StyleSheet.create({
   meta: { color: MUTED, fontSize: 11 },
   cancelButton: { alignSelf: "flex-end", borderWidth: 1, borderColor: "#B44B52", borderRadius: 10, paddingHorizontal: 15, paddingVertical: 8, marginTop: 10 },
   cancelText: { color: "#A33F46", fontWeight: "800", fontSize: 11 },
+  ratingBox: { backgroundColor: "#FFFFFF", borderRadius: 12, padding: 12, marginTop: 10, borderWidth: 1, borderColor: "#E5E9F0" },
+  ratingTitle: { color: NAVY, textAlign: "right", fontWeight: "900", fontSize: 12 },
+  ratingStars: { flexDirection: "row-reverse", justifyContent: "space-between", marginTop: 10 },
+  starButton: { backgroundColor: "#F4F6FA", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 },
+  starText: { color: "#B58A3A", fontWeight: "900" },
+  ratedText: { color: "#28734B", textAlign: "right", fontWeight: "800", fontSize: 12 },
   captainCard: { backgroundColor: "#F4F6FA", borderRadius: 13, padding: 12, marginTop: 12 },
   captainHeading: { color: NAVY, textAlign: "right", fontWeight: "900", fontSize: 12 },
   captainName: { color: NAVY, textAlign: "right", fontWeight: "900", marginTop: 7 },
