@@ -1,0 +1,24 @@
+name: Validate FORIRA Customer App
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.19.4
+      - name: Install dependencies
+        run: npm install
+      - name: Check Expo dependencies
+        run: npx expo install --check
+      - name: TypeScript check
+        run: npm run typecheck
