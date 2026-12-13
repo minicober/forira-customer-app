@@ -232,8 +232,18 @@ export default function OrdersScreen() {
                         initialRegion={{
                           latitude: (order.pickup_lat + order.dropoff_lat + captainDetails[order.id].location!.latitude) / 3,
                           longitude: (order.pickup_lng + order.dropoff_lng + captainDetails[order.id].location!.longitude) / 3,
-                          latitudeDelta: Math.max(0.025, Math.abs(order.pickup_lat - order.dropoff_lat) * 1.8),
-                          longitudeDelta: Math.max(0.025, Math.abs(order.pickup_lng - order.dropoff_lng) * 1.8)
+                          latitudeDelta: Math.max(
+                            0.025,
+                            Math.abs(order.pickup_lat - order.dropoff_lat) * 1.8,
+                            Math.abs(order.pickup_lat - captainDetails[order.id].location!.latitude) * 1.8,
+                            Math.abs(order.dropoff_lat - captainDetails[order.id].location!.latitude) * 1.8
+                          ),
+                          longitudeDelta: Math.max(
+                            0.025,
+                            Math.abs(order.pickup_lng - order.dropoff_lng) * 1.8,
+                            Math.abs(order.pickup_lng - captainDetails[order.id].location!.longitude) * 1.8,
+                            Math.abs(order.dropoff_lng - captainDetails[order.id].location!.longitude) * 1.8
+                          )
                         }}
                       >
                         <Polyline coordinates={decodePolyline(captainDetails[order.id].route_polyline ?? "")} strokeColor={BLUE} strokeWidth={5} />
