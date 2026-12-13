@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { SafeAreaView, ScrollView, View, Text, TextInput, Pressable, StyleSheet, Alert } from "react-native";
+import { SafeAreaView, ScrollView, View, Text, TextInput, Pressable, StyleSheet, Alert, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
+import { supabase } from "../src/lib/supabase";
 
 const NAVY = "#101C35";
 const BLUE = "#315A91";
@@ -10,10 +11,14 @@ const MUTED = "#778197";
 type Mode = "login" | "signup";
 
 function isEgyptianPhone(value: string) {
-  const digits = value.replace(/[\s-]/g, "");
-  return /^(?:\+20|0020|0)?1[0125]\d{8}$/.test(digits);
+  return /^(?:\+20|0020|0)?1[0125]\d{8}$/.test(value.replace(/[\s-]/g, ""));
 }
-
+function normalizeEgyptianPhone(value: string) {
+  const digits = value.replace(/[\s-]/g, "").replace(/^0020/, "+20");
+  if (digits.startsWith("+20")) return digits;
+  if (digits.startsWith("0")) return "+20" + digits.slice(1);
+  return "+20" + digits;
+}
 function isEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
@@ -23,10 +28,15 @@ export default function LoginScreen() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
+  const [otp, setOtp] = useState("");
+  const [waitingForPhoneOtp, setWaitingForPhoneOtp] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  function submit() {
+  async function submit() {
     const value = identifier.trim();
-    if (!isEmail(value) && !isEgyptianPhone(value)) {
+    const email = isEmail(value) ? value.toLowerCase() : null;
+    const phone = isEgyptianPhone(value) ? normalizeEgyptianPhone(value) : null;
+    if (!email && !phone) {
       Alert.alert("راجع بيانات الدخول", "اكتب بريدًا إلكترونيًا صحيحًا أو رقم موبايل مصري يبدأ بـ 010 أو 011 أو 012 أو 015.");
       return;
     }
@@ -38,7 +48,58 @@ export default function LoginScreen() {
       Alert.alert("كلمة المرور قصيرة", "اكتب كلمة مرور من 6 أحرف أو أرقام على الأقل.");
       return;
     }
-    Alert.alert("الربط قيد التجهيز", "واجهة التسجيل والتحقق من البيانات جاهزة مبدئيًا. لم يتم ربط تسجيل الدخول بقاعدة البيانات بعد، لذلك لم يتم إنشاء حساب أو تسجيل دخول.");
+
+    setLoading(true);
+    try {
+      if (mode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          ...(email ? { email } : { phone: phone! }),
+          password,
+          options: { data: { full_name: fullName.trim(), role: "customer" } },
+        });
+        if (error) throw error;
+        if (phone && !data.session) {
+          setWaitingForPhoneOtp(true);
+          Alert.alert("تأكيد رقم الموبايل", "تم إرسال رمز التحقق إذا كان مزود الرسائل مفعّلًا للمشروع. أدخل الرمز المكوّن من 6 أرقام.");
+          return;
+        }
+        if (data.session) {
+          Alert.alert("تم إنشاء الحساب", "حسابك اتعمل بنجاح.");
+          router.replace("/");
+        } else {
+          Alert.alert("راجع بريدك الإلكتروني", "تم إرسال رسالة تأكيد. افتح الرسالة لتفعيل الحساب ثم ارجع وسجّل الدخول.");
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword(
+          email ? { email, password } : { phone: phone!, password }
+        );
+        if (error) throw error;
+        router.replace("/");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "حصل خطأ غير متوقع. حاول مرة أخرى.";
+      Alert.alert("تعذر إكمال العملية", message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function verifyPhoneOtp() {
+    const phone = normalizeEgyptianPhone(identifier.trim());
+    if (!/^\d{6}$/.test(otp.trim())) {
+      Alert.alert("رمز غير صحيح", "اكتب رمز التحقق المكوّن من 6 أرقام.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({ phone, token: otp.trim(), type: "sms" });
+      if (error) throw error;
+      router.replace("/");
+    } catch (error) {
+      Alert.alert("تعذر تأكيد الرقم", error instanceof Error ? error.message : "حاول مرة أخرى.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -47,26 +108,36 @@ export default function LoginScreen() {
         <Pressable onPress={() => router.back()} style={styles.back}><Text style={styles.backText}>→ رجوع</Text></Pressable>
         <View style={styles.brandMark}><Text style={styles.markText}>ف</Text></View>
         <Text style={styles.brand}>FORIRA</Text>
-        <Text style={styles.title}>{mode === "login" ? "أهلاً بعودتك" : "أنشئ حسابك"}</Text>
+        <Text style={styles.title}>{waitingForPhoneOtp ? "تأكيد رقم الموبايل" : mode === "login" ? "أهلاً بعودتك" : "أنشئ حسابك"}</Text>
         <Text style={styles.subtitle}>سجّل بالبريد الإلكتروني أو رقم الموبايل المصري</Text>
 
-        <View style={styles.tabs}>
-          <Pressable onPress={() => setMode("login")} style={[styles.tab, mode === "login" && styles.activeTab]}><Text style={[styles.tabText, mode === "login" && styles.activeTabText]}>تسجيل الدخول</Text></Pressable>
-          <Pressable onPress={() => setMode("signup")} style={[styles.tab, mode === "signup" && styles.activeTab]}><Text style={[styles.tabText, mode === "signup" && styles.activeTabText]}>حساب جديد</Text></Pressable>
-        </View>
-
-        <View style={styles.form}>
-          {mode === "signup" ? <>
-            <Text style={styles.label}>الاسم بالكامل</Text>
-            <TextInput value={fullName} onChangeText={setFullName} placeholder="اكتب اسمك" placeholderTextColor="#929BAD" style={styles.input} textAlign="right" />
-          </> : null}
-          <Text style={styles.label}>البريد الإلكتروني أو رقم الموبايل</Text>
-          <TextInput value={identifier} onChangeText={setIdentifier} placeholder="example@mail.com أو 010..." placeholderTextColor="#929BAD" style={styles.input} textAlign="right" autoCapitalize="none" keyboardType="email-address" />
-          <Text style={styles.label}>كلمة المرور</Text>
-          <TextInput value={password} onChangeText={setPassword} placeholder="6 أحرف أو أرقام على الأقل" placeholderTextColor="#929BAD" style={styles.input} textAlign="right" secureTextEntry />
-          <Pressable onPress={submit} style={styles.primary}><Text style={styles.primaryText}>{mode === "login" ? "دخول" : "إنشاء الحساب"}</Text></Pressable>
-          <Text style={styles.hint}>سيتم تفعيل الحسابات فعليًا بعد توصيل شاشة الدخول بخدمة المصادقة الآمنة.</Text>
-        </View>
+        {!waitingForPhoneOtp ? <>
+          <View style={styles.tabs}>
+            <Pressable onPress={() => setMode("login")} style={[styles.tab, mode === "login" && styles.activeTab]}><Text style={[styles.tabText, mode === "login" && styles.activeTabText]}>تسجيل الدخول</Text></Pressable>
+            <Pressable onPress={() => setMode("signup")} style={[styles.tab, mode === "signup" && styles.activeTab]}><Text style={[styles.tabText, mode === "signup" && styles.activeTabText]}>حساب جديد</Text></Pressable>
+          </View>
+          <View style={styles.form}>
+            {mode === "signup" ? <>
+              <Text style={styles.label}>الاسم بالكامل</Text>
+              <TextInput value={fullName} onChangeText={setFullName} placeholder="اكتب اسمك" placeholderTextColor="#929BAD" style={styles.input} textAlign="right" />
+            </> : null}
+            <Text style={styles.label}>البريد الإلكتروني أو رقم الموبايل</Text>
+            <TextInput value={identifier} onChangeText={setIdentifier} placeholder="example@mail.com أو 010..." placeholderTextColor="#929BAD" style={styles.input} textAlign="right" autoCapitalize="none" keyboardType="email-address" />
+            <Text style={styles.label}>كلمة المرور</Text>
+            <TextInput value={password} onChangeText={setPassword} placeholder="6 أحرف أو أرقام على الأقل" placeholderTextColor="#929BAD" style={styles.input} textAlign="right" secureTextEntry />
+            <Pressable disabled={loading} onPress={submit} style={[styles.primary, loading && styles.disabled]}>
+              {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>{mode === "login" ? "دخول" : "إنشاء الحساب"}</Text>}
+            </Pressable>
+            <Text style={styles.hint}>يتم حفظ جلسة الدخول على الجهاز. تأكيد الهاتف يحتاج تفعيل مزود SMS من إعدادات المشروع.</Text>
+          </View>
+        </> : <View style={styles.form}>
+          <Text style={styles.label}>رمز التحقق المرسل برسالة SMS</Text>
+          <TextInput value={otp} onChangeText={setOtp} placeholder="000000" placeholderTextColor="#929BAD" style={styles.input} textAlign="center" keyboardType="number-pad" maxLength={6} />
+          <Pressable disabled={loading} onPress={verifyPhoneOtp} style={[styles.primary, loading && styles.disabled]}>
+            {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>تأكيد الرقم</Text>}
+          </Pressable>
+          <Pressable onPress={() => { setWaitingForPhoneOtp(false); setOtp(""); }} style={styles.cancelOtp}><Text style={styles.backText}>رجوع لبيانات التسجيل</Text></Pressable>
+        </View>}
         <Text style={styles.footer}>FORIRA · مشوارك أسهل</Text>
       </ScrollView>
     </SafeAreaView>
@@ -93,6 +164,8 @@ const styles = StyleSheet.create({
   input: { minHeight: 50, borderRadius: 12, borderWidth: 1, borderColor: "#E3E8F0", backgroundColor: "#FAFBFD", paddingHorizontal: 13, color: NAVY, fontSize: 14 },
   primary: { backgroundColor: BLUE, borderRadius: 14, minHeight: 52, alignItems: "center", justifyContent: "center", marginTop: 22 },
   primaryText: { color: "#FFFFFF", fontSize: 15, fontWeight: "900" },
+  disabled: { opacity: 0.65 },
   hint: { color: MUTED, textAlign: "center", fontSize: 11, lineHeight: 18, marginTop: 13 },
+  cancelOtp: { alignItems: "center", padding: 14 },
   footer: { color: MUTED, textAlign: "center", fontSize: 11, marginTop: 24 }
 });
