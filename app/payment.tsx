@@ -66,6 +66,7 @@ export default function PaymentScreen() {
         Alert.alert("تم إنشاء الطلب", "طلبك الآن في انتظار قبول كابتن. الدفع النقدي يتم مباشرة معه.");
       }
       setCustomerNotified(true);
+      setTimeout(() => router.replace("/orders"), 900);
     } catch {
       Alert.alert("مشكلة اتصال", "تعذر إنشاء الطلب الآن. حاول مرة أخرى.");
     } finally {
