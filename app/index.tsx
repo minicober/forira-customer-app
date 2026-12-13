@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { WebView } from "react-native-webview";
 import { router } from "expo-router";
 import * as Location from "expo-location";
 import { supabase } from "../src/lib/supabase";
@@ -18,6 +19,15 @@ const NAVY = "#101C35";
 const BLUE = "#315A91";
 const GOLD = "#C9A96E";
 const MUTED = "#778197";
+const MAP_HTML = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>html,body,#map{height:100%;width:100%;margin:0;padding:0} .leaflet-control-attribution{font-size:8px}</style></head><body><div id="map"></div><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
+const map=L.map('map',{zoomControl:false}).setView([31.2001,29.9187],13);
+L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',{maxZoom:20,attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+const pins={pickup:null,destination:null};
+function putPin(type,lat,lng){if(pins[type])map.removeLayer(pins[type]);pins[type]=L.marker([lat,lng]).addTo(map).bindPopup(type==='pickup'?'مكان الاستلام':'الوجهة');}
+map.on('click',e=>{window.ReactNativeWebView.postMessage(JSON.stringify({type:'point',latitude:e.latlng.lat,longitude:e.latlng.lng}));});
+function receive(e){try{const d=JSON.parse(e.data);if(d.type==='pin'){putPin(d.kind,d.latitude,d.longitude);}if(d.type==='center'){map.setView([d.latitude,d.longitude],16);putPin(d.kind,d.latitude,d.longitude);}}catch(_){}}
+document.addEventListener('message',receive);window.addEventListener('message',receive);
+</script></body></html>`;
 type Point = { latitude: number; longitude: number };
 
 function addressFromParts(parts: Location.LocationGeocodedAddress[]) {
@@ -35,7 +45,7 @@ export default function HomeScreen() {
   const [selecting, setSelecting] = useState<"pickup" | "destination">("pickup");
   const [locating, setLocating] = useState(false);
   const [resolvingAddress, setResolvingAddress] = useState(false);
-  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteLoading, setQuoteLoading] = useState(false);\n  const mapRef = useRef<WebView>(null);\n\n  useEffect(() => {\n    if (pickupPoint) mapRef.current?.postMessage(JSON.stringify({ type: "pin", kind: "pickup", ...pickupPoint }));\n  }, [pickupPoint]);\n  useEffect(() => {\n    if (destinationPoint) mapRef.current?.postMessage(JSON.stringify({ type: "pin", kind: "destination", ...destinationPoint }));\n  }, [destinationPoint]);
 
   async function setPointFromMap(point: Point) {
     if (selecting === "pickup") setPickupPoint(point);
@@ -65,7 +75,7 @@ export default function HomeScreen() {
       }
       const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const point = { latitude: current.coords.latitude, longitude: current.coords.longitude };
-      await setPointFromMap(point);
+      mapRef.current?.postMessage(JSON.stringify({ type: "center", kind: selecting, ...point }));\n      await setPointFromMap(point);
     } catch {
       Alert.alert("تعذر تحديد الموقع", "تأكد من تشغيل GPS ثم حاول مرة أخرى.");
     } finally {
@@ -84,9 +94,29 @@ export default function HomeScreen() {
           <Pressable onPress={() => router.push("/profile")} style={styles.avatar}><Text style={styles.avatarText}>ف</Text></Pressable>
         </View>
 
-        <View style={[styles.mapPanel, { alignItems: "center", justifyContent: "center", backgroundColor: "#E8EDF5" }]}>
-          <Text style={{ color: NAVY, fontSize: 18, fontWeight: "800" }}>اختبار تشغيل بدون الخريطة</Text>
-          <Text style={{ color: MUTED, marginTop: 8, textAlign: "center" }}>نعزل مكوّن الخرائط مؤقتًا لمعرفة هل هو سبب إغلاق التطبيق.</Text>
+        <View style={styles.mapPanel}>
+          <WebView
+            ref={mapRef}
+            source={{ html: MAP_HTML, baseUrl: "https://forira.app" }}
+            originWhitelist={["https://*", "http://*", "about:"]}
+            javaScriptEnabled
+            domStorageEnabled
+            mixedContentMode="always"
+            onMessage={(event) => {
+              try {
+                const message = JSON.parse(event.nativeEvent.data);
+                if (message.type === "point" && Number.isFinite(message.latitude) && Number.isFinite(message.longitude)) {
+                  void setPointFromMap({ latitude: message.latitude, longitude: message.longitude });
+                }
+              } catch { Alert.alert("مشكلة في الخريطة", "تعذر قراءة الموقع المحدد. حاول مرة أخرى."); }
+            }}
+            onError={() => Alert.alert("تعذر تحميل الخريطة", "تأكد من اتصال الإنترنت وحاول مرة أخرى.")}
+            style={{ flex: 1, backgroundColor: "#E8EDF5" }}
+          />
+          <View style={styles.mapHint}><Text style={styles.mapHintText}>اضغط على الخريطة لتحديد {selecting === "pickup" ? "مكان الاستلام" : "الوجهة"}</Text></View>
+          <Pressable style={styles.locateButton} onPress={useMyLocation} disabled={locating}>
+            {locating ? <ActivityIndicator color={NAVY} /> : <Text style={styles.locateIcon}>⌖</Text>}
+          </Pressable>
         </View>
 
         <Text style={styles.sectionTitle}>هتحتاج إيه النهارده؟</Text>
