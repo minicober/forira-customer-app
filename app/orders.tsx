@@ -156,6 +156,9 @@ export default function OrdersScreen() {
                     <Text style={styles.callText}>اتصال بالكابتن · {captainDetails[order.id].captain?.phone}</Text>
                   </Pressable>
                 ) : null}
+                <Pressable style={styles.chatButton} onPress={() => router.push(("/chat/" + order.id) as any)}>
+                  <Text style={styles.chatButtonText}>مراسلة الكابتن</Text>
+                </Pressable>
                 {order.payment_method === "instapay" && captainDetails[order.id].captain?.instapay_handle ? (
                   <View style={styles.instaBox}>
                     <Text style={styles.instaTitle}>بيانات InstaPay للكابتن</Text>
@@ -225,6 +228,8 @@ const styles = StyleSheet.create({
   captainMeta: { color: MUTED, textAlign: "right", fontSize: 11, marginTop: 4 },
   callButton: { backgroundColor: BLUE, borderRadius: 10, padding: 10, marginTop: 9 },
   callText: { color: "#FFFFFF", textAlign: "center", fontWeight: "800", fontSize: 12 },
+  chatButton: { backgroundColor: "#FFFFFF", borderColor: BLUE, borderWidth: 1, borderRadius: 10, padding: 10, marginTop: 8 },
+  chatButtonText: { color: BLUE, textAlign: "center", fontWeight: "900", fontSize: 12 },
   instaBox: { backgroundColor: "#FFFFFF", borderRadius: 10, padding: 10, marginTop: 9 },
   instaTitle: { color: MUTED, textAlign: "right", fontSize: 10 },
   instaHandle: { color: NAVY, textAlign: "right", fontSize: 13, fontWeight: "900", marginTop: 4 },
