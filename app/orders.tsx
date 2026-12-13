@@ -139,7 +139,7 @@ export default function OrdersScreen() {
             <Text style={styles.address}>● الوجهة: {order.dropoff_address}</Text>
             <View style={styles.bottomRow}>
               <Text style={styles.meta}>{Number(order.route_distance_km).toFixed(2)} كم</Text>
-              <Text style={styles.meta}>{order.payment_method === "instapay" ? "InstaPay" : "كاش"} · {order.payment_status === "confirmed" ? "تم تأكيد الدفع" : "لم يُسدد بعد"}</Text>
+              <Text style={styles.meta}>{order.payment_method === "instapay" ? "InstaPay" : "كاش"} · {order.payment_status === "confirmed" ? "تم تأكيد الدفع" : order.payment_status === "customer_reported_sent" ? "تم الإبلاغ عن التحويل" : order.payment_status === "rejected" ? "التحويل لم يتم تأكيده" : "لم يُسدد بعد"}</Text>
             </View>
             {order.status === "pending" ? (
               <Pressable style={styles.cancelButton} onPress={() => confirmCancel(order.id)}>
