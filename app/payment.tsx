@@ -3,6 +3,8 @@ import { SafeAreaView, ScrollView, View, Text, Pressable, StyleSheet, Alert } fr
 import { useLocalSearchParams, router } from "expo-router";
 import { TextInput, ActivityIndicator } from "react-native";
 import { supabase } from "../src/lib/supabase";
+import MapView, { Marker, Polyline, Region } from "react-native-maps";
+import { decodePolyline } from "../src/lib/polyline";
 
 const NAVY = "#101C35";
 const BLUE = "#315A91";
@@ -12,8 +14,15 @@ const MUTED = "#778197";
 type Method = "cash" | "instapay";
 
 export default function PaymentScreen() {
-  const params = useLocalSearchParams<{ quoteId?: string; amount?: string; pickup?: string; destination?: string; distanceKm?: string; orderType?: string }>();
+  const params = useLocalSearchParams<{ quoteId?: string; amount?: string; pickup?: string; destination?: string; distanceKm?: string; routePolyline?: string; orderType?: string }>();
   const amount = Number(params.amount ?? 20);
+  const routePoints = params.routePolyline ? decodePolyline(params.routePolyline) : [];
+  const routeRegion: Region = routePoints.length ? {
+    latitude: (Math.min(...routePoints.map(p => p.latitude)) + Math.max(...routePoints.map(p => p.latitude))) / 2,
+    longitude: (Math.min(...routePoints.map(p => p.longitude)) + Math.max(...routePoints.map(p => p.longitude))) / 2,
+    latitudeDelta: Math.max(0.02, (Math.max(...routePoints.map(p => p.latitude)) - Math.min(...routePoints.map(p => p.latitude))) * 1.7),
+    longitudeDelta: Math.max(0.02, (Math.max(...routePoints.map(p => p.longitude)) - Math.min(...routePoints.map(p => p.longitude))) * 1.7)
+  } : { latitude: 31.2001, longitude: 29.9187, latitudeDelta: 0.08, longitudeDelta: 0.08 };
   const safeAmount = Number.isFinite(amount) && amount >= 20 ? amount : 20;
   const [method, setMethod] = useState<Method>("cash");
   const [customerNotified, setCustomerNotified] = useState(false);
@@ -73,7 +82,7 @@ export default function PaymentScreen() {
         <Text style={styles.title}>اختار طريقة الدفع</Text>
         <Text style={styles.subtitle}>الدفع يتم مباشرة بين العميل والكابتن</Text>
 
-        <View style={styles.tripCard}>
+        {routePoints.length > 1 ? (\n          <View style={styles.routeMap}>\n            <MapView style={StyleSheet.absoluteFill} initialRegion={routeRegion} scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}>\n              <Polyline coordinates={routePoints} strokeColor={BLUE} strokeWidth={5} />\n              <Marker coordinate={routePoints[0]} title="مكان الاستلام" pinColor={BLUE} />\n              <Marker coordinate={routePoints[routePoints.length - 1]} title="الوجهة" pinColor={GOLD} />\n            </MapView>\n          </View>\n        ) : null}\n        <View style={styles.tripCard}>
           <Text style={styles.tripTitle}>ملخص الطلب</Text>
           <Text style={styles.tripLine}>نوع الطلب: {params.orderType === "delivery" ? "توصيل طرد" : "توصيلة أفراد"}</Text>
           <Text style={styles.tripLine}>الاستلام: {params.pickup || "غير محدد"}</Text>
@@ -139,7 +148,7 @@ const styles = StyleSheet.create({
   brand: { color: NAVY, fontSize: 22, fontWeight: "900", letterSpacing: 2, textAlign: "right", marginTop: 10 },
   title: { color: NAVY, fontSize: 23, fontWeight: "900", textAlign: "right", marginTop: 24 },
   subtitle: { color: MUTED, textAlign: "right", marginTop: 6, marginBottom: 20 },
-  tripCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: "#E5E9F0" },
+  routeMap: { height: 190, borderRadius: 18, overflow: "hidden", marginBottom: 14, backgroundColor: "#E5EAF1" },\n  tripCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: "#E5E9F0" },
   tripTitle: { color: NAVY, textAlign: "right", fontSize: 15, fontWeight: "900", marginBottom: 8 },
   tripLine: { color: MUTED, textAlign: "right", fontSize: 12, lineHeight: 21 },
   amountCard: { backgroundColor: NAVY, borderRadius: 20, padding: 20, marginBottom: 18 },
