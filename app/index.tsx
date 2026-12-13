@@ -19,15 +19,26 @@ const NAVY = "#101C35";
 const BLUE = "#315A91";
 const GOLD = "#C9A96E";
 const MUTED = "#778197";
-const MAP_HTML = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>html,body,#map{height:100%;width:100%;margin:0;padding:0} .leaflet-control-attribution{font-size:8px}</style></head><body><div id="map"></div><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
-const map=L.map('map',{zoomControl:false}).setView([31.2001,29.9187],13);
-L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',{maxZoom:20,attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+const MAP_HTML = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"><style>html,body,#map{height:100%;width:100%;margin:0;padding:0;background:#e8edf5}.leaflet-control-attribution{font-size:8px}#status{position:absolute;z-index:1000;top:45%;left:8px;right:8px;text-align:center;background:#fff;color:#101c35;padding:12px;border-radius:10px;font:14px sans-serif;box-shadow:0 2px 8px #0002}</style></head><body><div id="map"></div><div id="status">جاري تحميل الخريطة...</div><script>
+function send(type,extra){try{window.ReactNativeWebView.postMessage(JSON.stringify(Object.assign({type},extra||{})));}catch(_){}}
+function loadLeaflet(url,done){const s=document.createElement('script');s.src=url;s.onload=done;s.onerror=()=>{if(url.indexOf('jsdelivr')>=0)loadLeaflet('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',done);else{document.getElementById('status').textContent='تعذر تحميل مكتبة الخريطة. تحقق من الإنترنت.';send('map_error',{reason:'leaflet'});}};document.head.appendChild(s);}
+loadLeaflet('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js',function(){
+const map=L.map('map',{zoomControl:true}).setView([31.2001,29.9187],13);
+const status=document.getElementById('status');
+let tileFallback=false;
+const carto=L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',{maxZoom:20,attribution:'© OpenStreetMap © CARTO'});
+const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'});
+let tileErrors=0;carto.on('tileerror',()=>{tileErrors++;if(tileErrors>=3&&!tileFallback){tileFallback=true;map.removeLayer(carto);osm.addTo(map);}});
+carto.on('load',()=>{status.style.display='none';send('map_ready');});
+osm.on('load',()=>{status.style.display='none';send('map_ready');});
+carto.addTo(map);
 const pins={pickup:null,destination:null};
 function putPin(type,lat,lng){if(pins[type])map.removeLayer(pins[type]);pins[type]=L.marker([lat,lng]).addTo(map).bindPopup(type==='pickup'?'مكان الاستلام':'الوجهة');}
-map.on('click',e=>{window.ReactNativeWebView.postMessage(JSON.stringify({type:'point',latitude:e.latlng.lat,longitude:e.latlng.lng}));});
-function receive(e){try{const d=JSON.parse(e.data);if(d.type==='pin'){putPin(d.kind,d.latitude,d.longitude);}if(d.type==='center'){map.setView([d.latitude,d.longitude],16);putPin(d.kind,d.latitude,d.longitude);}}catch(_){}}
+map.on('click',e=>send('point',{latitude:e.latlng.lat,longitude:e.latlng.lng}));
+function receive(e){try{const d=JSON.parse(e.data);if(d.type==='pin')putPin(d.kind,d.latitude,d.longitude);if(d.type==='center'){map.setView([d.latitude,d.longitude],16);putPin(d.kind,d.latitude,d.longitude);}}catch(_){}}
 document.addEventListener('message',receive);window.addEventListener('message',receive);
-</script></body></html>`;
+setTimeout(()=>map.invalidateSize(true),500);
+});</script></body></html>`;
 type Point = { latitude: number; longitude: number };
 
 function addressFromParts(parts: Location.LocationGeocodedAddress[]) {
