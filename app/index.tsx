@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { router } from "expo-router";
-import { calculateForiraFare } from "../src/lib/pricing";
+import * as Location from "expo-location";
+import MapView, { Marker, MapPressEvent, Region } from "react-native-maps";
 import {
   Alert,
   SafeAreaView,
@@ -10,21 +11,79 @@ import {
   Pressable,
   TextInput,
   StyleSheet,
+  ActivityIndicator,
 } from "react-native";
 
 const NAVY = "#101C35";
 const BLUE = "#315A91";
 const GOLD = "#C9A96E";
 const MUTED = "#778197";
+const ALEXANDRIA: Region = {
+  latitude: 31.2001,
+  longitude: 29.9187,
+  latitudeDelta: 0.075,
+  longitudeDelta: 0.075,
+};
+
+type Point = { latitude: number; longitude: number };
+
+function addressFromParts(parts: Location.LocationGeocodedAddress[]) {
+  const p = parts[0];
+  if (!p) return "";
+  return [p.name, p.street, p.district, p.city].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join("، ");
+}
 
 export default function HomeScreen() {
   const [orderType, setOrderType] = useState<"ride" | "delivery">("ride");
   const [pickup, setPickup] = useState("");
   const [destination, setDestination] = useState("");
-  const [distanceKm, setDistanceKm] = useState("");
-  const parsedDistance = Number(distanceKm.replace(",", "."));
-  const validDistance = distanceKm.trim().length > 0 && Number.isFinite(parsedDistance) && parsedDistance > 0;
-  const estimatedFare = validDistance ? calculateForiraFare(parsedDistance) : 20;
+  const [pickupPoint, setPickupPoint] = useState<Point | null>(null);
+  const [destinationPoint, setDestinationPoint] = useState<Point | null>(null);
+  const [selecting, setSelecting] = useState<"pickup" | "destination">("pickup");
+  const [region, setRegion] = useState<Region>(ALEXANDRIA);
+  const [locating, setLocating] = useState(false);
+  const [resolvingAddress, setResolvingAddress] = useState(false);
+
+  async function setPointFromMap(point: Point) {
+    if (selecting === "pickup") setPickupPoint(point);
+    else setDestinationPoint(point);
+    setResolvingAddress(true);
+    try {
+      const parts = await Location.reverseGeocodeAsync(point);
+      const address = addressFromParts(parts) || `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`;
+      if (selecting === "pickup") setPickup(address);
+      else setDestination(address);
+    } catch {
+      const coords = `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`;
+      if (selecting === "pickup") setPickup(coords);
+      else setDestination(coords);
+    } finally {
+      setResolvingAddress(false);
+    }
+  }
+
+  async function useMyLocation() {
+    setLocating(true);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== "granted") {
+        Alert.alert("إذن الموقع مطلوب", "اسمح لفوريرا بالوصول إلى موقعك أثناء استخدام التطبيق.");
+        return;
+      }
+      const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const point = { latitude: current.coords.latitude, longitude: current.coords.longitude };
+      setRegion({ ...point, latitudeDelta: 0.018, longitudeDelta: 0.018 });
+      await setPointFromMap(point);
+    } catch {
+      Alert.alert("تعذر تحديد الموقع", "تأكد من تشغيل GPS ثم حاول مرة أخرى.");
+    } finally {
+      setLocating(false);
+    }
+  }
+
+  function onMapPress(event: MapPressEvent) {
+    void setPointFromMap(event.nativeEvent.coordinate);
+  }
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -38,17 +97,26 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.mapPanel}>
-          <View style={styles.mapGrid}>
-            <View style={[styles.road, styles.roadOne]} />
-            <View style={[styles.road, styles.roadTwo]} />
-            <View style={[styles.road, styles.roadThree]} />
-            <View style={styles.mapPin}><Text style={styles.pinText}>●</Text></View>
-            <View style={styles.mapLabel}><Text style={styles.mapLabelText}>معاينة شكل الخريطة</Text></View>
+          <MapView
+            style={StyleSheet.absoluteFill}
+            initialRegion={ALEXANDRIA}
+            region={region}
+            onRegionChangeComplete={setRegion}
+            onPress={onMapPress}
+            showsUserLocation
+            showsMyLocationButton={false}
+            toolbarEnabled={false}
+            loadingEnabled
+          >
+            {pickupPoint ? <Marker coordinate={pickupPoint} title="مكان الاستلام" pinColor={BLUE} /> : null}
+            {destinationPoint ? <Marker coordinate={destinationPoint} title="الوجهة" pinColor={GOLD} /> : null}
+          </MapView>
+          <View style={styles.mapHint}>
+            <Text style={styles.mapHintText}>اضغط على الخريطة لتحديد {selecting === "pickup" ? "مكان الاستلام" : "الوجهة"}</Text>
           </View>
-          <View style={styles.mapFooter}>
-            <Text style={styles.mapFooterText}>الخريطة الحقيقية سيتم ربطها في المرحلة التالية</Text>
-            <Text style={styles.mapFooterIcon}>⌖</Text>
-          </View>
+          <Pressable style={styles.locateButton} onPress={useMyLocation} disabled={locating}>
+            {locating ? <ActivityIndicator color={NAVY} /> : <Text style={styles.locateIcon}>⌖</Text>}
+          </Pressable>
         </View>
 
         <Text style={styles.sectionTitle}>هتحتاج إيه النهارده؟</Text>
@@ -67,33 +135,42 @@ export default function HomeScreen() {
 
         <View style={styles.bookingCard}>
           <Text style={styles.bookingTitle}>حدد تفاصيل طلبك</Text>
+          <View style={styles.pickButtons}>
+            <Pressable onPress={() => setSelecting("pickup")} style={[styles.pickButton, selecting === "pickup" && styles.pickButtonActive]}>
+              <Text style={[styles.pickButtonText, selecting === "pickup" && styles.pickButtonTextActive]}>تحديد الاستلام</Text>
+            </Pressable>
+            <Pressable onPress={() => setSelecting("destination")} style={[styles.pickButton, selecting === "destination" && styles.pickButtonActive]}>
+              <Text style={[styles.pickButtonText, selecting === "destination" && styles.pickButtonTextActive]}>تحديد الوجهة</Text>
+            </Pressable>
+          </View>
           <View style={styles.fieldRow}>
             <Text style={styles.fieldDot}>●</Text>
-            <TextInput value={pickup} onChangeText={setPickup} placeholder="مكان الاستلام" placeholderTextColor="#929BAD" style={styles.field} textAlign="right" />
+            <TextInput value={pickup} onChangeText={setPickup} placeholder="مكان الاستلام (اختاره من الخريطة)" placeholderTextColor="#929BAD" style={styles.field} textAlign="right" />
           </View>
           <View style={styles.fieldDivider} />
           <View style={styles.fieldRow}>
             <Text style={styles.fieldDestination}>●</Text>
-            <TextInput value={destination} onChangeText={setDestination} placeholder="رايح فين؟" placeholderTextColor="#929BAD" style={styles.field} textAlign="right" />
+            <TextInput value={destination} onChangeText={setDestination} placeholder="الوجهة (اختارها من الخريطة)" placeholderTextColor="#929BAD" style={styles.field} textAlign="right" />
           </View>
-          <View style={styles.fieldDivider} />
-          <View style={styles.fieldRow}>
-            <Text style={styles.fieldDestination}>كم</Text>
-            <TextInput value={distanceKm} onChangeText={setDistanceKm} placeholder="المسافة بالكيلومتر (تقديرية)" placeholderTextColor="#929BAD" style={styles.field} textAlign="right" keyboardType="decimal-pad" />
-          </View>
+          {resolvingAddress ? <Text style={styles.resolving}>جاري تحديد اسم المكان...</Text> : null}
           <View style={styles.farePreview}>
-            <Text style={styles.fareLabel}>السعر التقديري</Text>
-            <Text style={styles.fareValue}>{estimatedFare.toFixed(2)} جنيه</Text>
+            <Text style={styles.fareLabel}>تعريفة فوريرا</Text>
+            <Text style={styles.fareValue}>١٥ + ٥ جنيه / كم</Text>
+          </View>
+          <View style={styles.routeNotice}>
+            <Text style={styles.routeNoticeText}>السعر النهائي والمسافة سيظهران بعد ربط حساب المسار الآمن على الخادم. لن نطلب منك إدخال المسافة يدويًا.</Text>
           </View>
           <Pressable onPress={() => {
-            if (!pickup.trim() || !destination.trim()) { Alert.alert("بيانات الرحلة ناقصة", "اكتب مكان الاستلام والوجهة أولاً."); return; }
-            if (!validDistance) { Alert.alert("المسافة مطلوبة", "اكتب المسافة التقديرية بالكيلومتر أولاً. سيتم استبدالها لاحقًا بالمسافة المحسوبة من الخريطة."); return; }
-            router.push({ pathname: "/payment", params: { amount: String(estimatedFare), distanceKm: String(parsedDistance), pickup: pickup.trim(), destination: destination.trim(), orderType } });
+            if (!pickup.trim() || !destination.trim() || !pickupPoint || !destinationPoint) {
+              Alert.alert("حدد النقطتين أولاً", "اختار مكان الاستلام والوجهة من الخريطة، أو اكتب العنوان ثم حدد موقعه عليها.");
+              return;
+            }
+            Alert.alert("جاري استكمال حساب المسار", "تم حفظ موقعي الاستلام والوجهة على الشاشة. إنشاء الطلب والدفع سيتاحان بعد تفعيل خدمة حساب المسار والتحقق من السعر على الخادم.");
           }} style={styles.primaryButton}>
-            <Text style={styles.primaryButtonText}>متابعة واختيار الدفع</Text>
+            <Text style={styles.primaryButtonText}>تأكيد موقعي الاستلام والوجهة</Text>
             <Text style={styles.buttonArrow}>←</Text>
           </Pressable>
-          <Text style={styles.priceNote}>نفس التعريفة للمشاوير والطرود: ١٥ جنيه فتح العداد + ٥ جنيه لكل كم · حد أدنى ٢٠ جنيه. المسافة حاليًا تقديرية لحين ربط الخريطة.</Text>
+          <Text style={styles.priceNote}>نفس التعريفة للمشاوير والطرود: ١٥ جنيه فتح العداد + ٥ جنيه لكل كم · حد أدنى ٢٠ جنيه.</Text>
         </View>
 
         <View style={styles.bottomLinks}>
@@ -114,19 +191,11 @@ const styles = StyleSheet.create({
   brand: { color: NAVY, fontSize: 27, fontWeight: "900", letterSpacing: 2, textAlign: "right" },
   avatar: { width: 46, height: 46, borderRadius: 16, backgroundColor: NAVY, alignItems: "center", justifyContent: "center" },
   avatarText: { color: "#FFFFFF", fontSize: 22, fontWeight: "800" },
-  mapPanel: { height: 230, backgroundColor: "#E5EAF1", borderRadius: 24, overflow: "hidden", marginBottom: 24 },
-  mapGrid: { flex: 1, overflow: "hidden", backgroundColor: "#E8EDF3" },
-  road: { position: "absolute", height: 13, backgroundColor: "#FFFFFF", borderRadius: 10, opacity: 0.95 },
-  roadOne: { width: "130%", top: 55, left: -30, transform: [{ rotate: "-13deg" }] },
-  roadTwo: { width: "120%", top: 130, left: -20, transform: [{ rotate: "17deg" }] },
-  roadThree: { width: 250, top: 40, left: 105, transform: [{ rotate: "72deg" }] },
-  mapPin: { position: "absolute", top: 76, left: "48%", width: 34, height: 34, borderRadius: 17, backgroundColor: BLUE, borderWidth: 5, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
-  pinText: { color: "#FFFFFF", fontSize: 8 },
-  mapLabel: { position: "absolute", top: 116, left: "35%", backgroundColor: "#FFFFFF", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
-  mapLabelText: { color: NAVY, fontSize: 11, fontWeight: "700" },
-  mapFooter: { height: 42, backgroundColor: "#FFFFFF", flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14 },
-  mapFooterText: { color: NAVY, fontSize: 10, fontWeight: "600" },
-  mapFooterIcon: { color: BLUE, fontSize: 23 },
+  mapPanel: { height: 285, backgroundColor: "#E5EAF1", borderRadius: 24, overflow: "hidden", marginBottom: 24 },
+  mapHint: { position: "absolute", top: 12, left: 12, right: 58, backgroundColor: "#FFFFFF", borderRadius: 12, padding: 10, elevation: 3 },
+  mapHintText: { color: NAVY, fontSize: 11, fontWeight: "800", textAlign: "center" },
+  locateButton: { position: "absolute", right: 12, bottom: 14, width: 44, height: 44, borderRadius: 14, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 4 },
+  locateIcon: { color: BLUE, fontSize: 27, fontWeight: "900" },
   sectionTitle: { color: NAVY, fontSize: 18, fontWeight: "800", textAlign: "right", marginBottom: 12 },
   typeRow: { flexDirection: "row-reverse", gap: 12, marginBottom: 20 },
   typeCard: { flex: 1, backgroundColor: "#FFFFFF", borderRadius: 18, padding: 15, borderWidth: 1, borderColor: "#E5E9F0" },
@@ -138,17 +207,25 @@ const styles = StyleSheet.create({
   typeSubSelected: { color: "#D5DCE8" },
   bookingCard: { backgroundColor: "#FFFFFF", borderRadius: 22, padding: 17, borderWidth: 1, borderColor: "#E8EBF1" },
   bookingTitle: { color: NAVY, fontSize: 17, fontWeight: "800", textAlign: "right", marginBottom: 12 },
+  pickButtons: { flexDirection: "row-reverse", gap: 8, marginBottom: 9 },
+  pickButton: { flex: 1, paddingVertical: 10, borderRadius: 11, backgroundColor: "#F1F3F7", alignItems: "center" },
+  pickButtonActive: { backgroundColor: NAVY },
+  pickButtonText: { color: MUTED, fontSize: 12, fontWeight: "800" },
+  pickButtonTextActive: { color: "#FFFFFF" },
   fieldRow: { flexDirection: "row-reverse", alignItems: "center", minHeight: 48 },
   fieldDot: { color: BLUE, fontSize: 13, paddingHorizontal: 8 },
   fieldDestination: { color: GOLD, fontSize: 13, paddingHorizontal: 8 },
   field: { flex: 1, color: NAVY, fontSize: 14, paddingVertical: 10 },
   fieldDivider: { height: 1, backgroundColor: "#EDF0F4", marginLeft: 22 },
-  primaryButton: { backgroundColor: BLUE, minHeight: 50, borderRadius: 14, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 12 },
-  primaryButtonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "800" },
-  buttonArrow: { color: "#FFFFFF", fontSize: 18 },
+  resolving: { color: BLUE, textAlign: "right", fontSize: 11, marginTop: 5 },
   farePreview: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", backgroundColor: "#F4F6FA", borderRadius: 12, padding: 12, marginTop: 10 },
   fareLabel: { color: MUTED, fontSize: 12, fontWeight: "700" },
-  fareValue: { color: NAVY, fontSize: 17, fontWeight: "900" },
+  fareValue: { color: NAVY, fontSize: 16, fontWeight: "900" },
+  routeNotice: { backgroundColor: "#F7F8FA", borderRadius: 12, padding: 11, marginTop: 10 },
+  routeNoticeText: { color: MUTED, fontSize: 11, lineHeight: 18, textAlign: "right" },
+  primaryButton: { backgroundColor: BLUE, minHeight: 50, borderRadius: 14, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 12 },
+  primaryButtonText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
+  buttonArrow: { color: "#FFFFFF", fontSize: 18 },
   priceNote: { color: MUTED, fontSize: 10, textAlign: "center", marginTop: 12 },
   bottomLinks: { flexDirection: "row-reverse", justifyContent: "space-around", paddingTop: 22 },
   bottomLink: { color: MUTED, fontSize: 12, fontWeight: "700" }
