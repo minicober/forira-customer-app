@@ -1,4 +1,4 @@
-export default ({ config }) => ({
+module.exports = ({ config }) => ({
   ...config,
   android: {
     ...config.android,
