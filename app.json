@@ -7,7 +7,16 @@
     "userInterfaceStyle": "light",
     "scheme": "forira",
     "newArchEnabled": true,
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-router",
+      "react-native-maps",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "السماح لفوريرا بتحديد موقع الاستلام والوجهة أثناء استخدام التطبيق."
+        }
+      ]
+    ],
     "android": {
       "package": "com.forira.customer",
       "adaptiveIcon": {
