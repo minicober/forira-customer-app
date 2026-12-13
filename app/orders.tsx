@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Linking } from "react-native";
-import MapView, { Marker } from "react-native-maps";
+import MapView, { Marker, Polyline } from "react-native-maps";
+import { decodePolyline } from "../src/lib/polyline";
 import { router, useFocusEffect } from "expo-router";
 import { ActivityIndicator, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View, Alert } from "react-native";
 import { supabase } from "../src/lib/supabase";
@@ -27,7 +28,7 @@ type Order = {
   created_at: string;
 };
 type CaptainInfo = { full_name: string | null; phone: string | null; avatar_path: string | null; rating: number | null; trips_count: number | null; instapay_handle: string | null };
-type CaptainDetails = { available: boolean; captain?: CaptainInfo; location?: { latitude: number; longitude: number; heading: number | null; updated_at: string } | null };
+type CaptainDetails = { available: boolean; captain?: CaptainInfo; location?: { latitude: number; longitude: number; heading: number | null; updated_at: string } | null; route_polyline?: string | null };
 
 const statusLabels: Record<string, string> = {
   pending: "في انتظار كابتن",
@@ -228,6 +229,7 @@ export default function OrdersScreen() {
                           longitudeDelta: Math.max(0.025, Math.abs(order.pickup_lng - order.dropoff_lng) * 1.8)
                         }}
                       >
+                        <Polyline coordinates={decodePolyline(captainDetails[order.id].route_polyline ?? "")} strokeColor={BLUE} strokeWidth={5} />
                         <Marker coordinate={{ latitude: order.pickup_lat, longitude: order.pickup_lng }} title="الاستلام" pinColor={BLUE} />
                         <Marker coordinate={{ latitude: order.dropoff_lat, longitude: order.dropoff_lng }} title="الوجهة" pinColor="#C9A96E" />
                         <Marker coordinate={{ latitude: captainDetails[order.id].location!.latitude, longitude: captainDetails[order.id].location!.longitude }} title="موقع الكابتن" />
