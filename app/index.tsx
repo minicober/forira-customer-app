@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { router } from "expo-router";
 import * as Location from "expo-location";
+import { supabase } from "../src/lib/supabase";
 import MapView, { Marker, MapPressEvent, Region } from "react-native-maps";
 import {
   Alert,
@@ -43,6 +44,7 @@ export default function HomeScreen() {
   const [region, setRegion] = useState<Region>(ALEXANDRIA);
   const [locating, setLocating] = useState(false);
   const [resolvingAddress, setResolvingAddress] = useState(false);
+  const [quoteLoading, setQuoteLoading] = useState(false);
 
   async function setPointFromMap(point: Point) {
     if (selecting === "pickup") setPickupPoint(point);
@@ -160,15 +162,58 @@ export default function HomeScreen() {
           <View style={styles.routeNotice}>
             <Text style={styles.routeNoticeText}>السعر النهائي والمسافة سيظهران بعد ربط حساب المسار الآمن على الخادم. لن نطلب منك إدخال المسافة يدويًا.</Text>
           </View>
-          <Pressable onPress={() => {
+          <Pressable onPress={async () => {
             if (!pickup.trim() || !destination.trim() || !pickupPoint || !destinationPoint) {
-              Alert.alert("حدد النقطتين أولاً", "اختار مكان الاستلام والوجهة من الخريطة، أو اكتب العنوان ثم حدد موقعه عليها.");
+              Alert.alert("حدد النقطتين أولاً", "اختار مكان الاستلام والوجهة من الخريطة أولاً.");
               return;
             }
-            Alert.alert("جاري استكمال حساب المسار", "تم حفظ موقعي الاستلام والوجهة على الشاشة. إنشاء الطلب والدفع سيتاحان بعد تفعيل خدمة حساب المسار والتحقق من السعر على الخادم.");
-          }} style={styles.primaryButton}>
-            <Text style={styles.primaryButtonText}>تأكيد موقعي الاستلام والوجهة</Text>
-            <Text style={styles.buttonArrow}>←</Text>
+            setQuoteLoading(true);
+            try {
+              const { data: sessionData } = await supabase.auth.getSession();
+              if (!sessionData.session) {
+                Alert.alert("سجل دخولك أولاً", "لازم تسجل دخولك قبل حساب سعر الرحلة.");
+                router.push("/login");
+                return;
+              }
+              const { data, error } = await supabase.functions.invoke("create-fare-quote", {
+                body: {
+                  pickup_address: pickup.trim(),
+                  pickup_lat: pickupPoint.latitude,
+                  pickup_lng: pickupPoint.longitude,
+                  dropoff_address: destination.trim(),
+                  dropoff_lat: destinationPoint.latitude,
+                  dropoff_lng: destinationPoint.longitude
+                }
+              });
+              if (error || !data?.quote) {
+                const reason = data?.error || error?.message || "QUOTE_FAILED";
+                const message = reason === "ROUTE_SERVICE_UNAVAILABLE"
+                  ? "خدمة حساب الطريق لم تستجب حاليًا. لم يتم إنشاء سعر أو طلب. حاول مرة أخرى لاحقًا."
+                  : reason === "ROUTE_NOT_FOUND"
+                    ? "لم نتمكن من إيجاد طريق بين النقطتين. حرّك العلامات إلى أماكن أقرب للطريق وحاول مجددًا."
+                    : "تعذر حساب السعر من الخادم. لم يتم إنشاء طلب أو خصم أي مبلغ.";
+                Alert.alert("تعذر حساب الرحلة", message);
+                return;
+              }
+              router.push({
+                pathname: "/payment",
+                params: {
+                  quoteId: data.quote.id,
+                  amount: String(data.quote.total_fare_egp),
+                  distanceKm: String(data.quote.route_distance_km),
+                  pickup: pickup.trim(),
+                  destination: destination.trim(),
+                  orderType
+                }
+              });
+            } catch {
+              Alert.alert("مشكلة اتصال", "تعذر الاتصال بخدمة حساب الرحلة. حاول مرة أخرى.");
+            } finally {
+              setQuoteLoading(false);
+            }
+          }} disabled={quoteLoading} style={[styles.primaryButton, quoteLoading && { opacity: 0.7 }]}>
+            {quoteLoading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryButtonText}>احسب السعر من الطريق</Text>}
+            {!quoteLoading ? <Text style={styles.buttonArrow}>←</Text> : null}
           </Pressable>
           <Text style={styles.priceNote}>نفس التعريفة للمشاوير والطرود: ١٥ جنيه فتح العداد + ٥ جنيه لكل كم · حد أدنى ٢٠ جنيه.</Text>
         </View>
