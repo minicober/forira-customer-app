@@ -28,7 +28,7 @@ export default function HomeScreen() {
             <Text style={styles.eyebrow}>أهلاً بيك في</Text>
             <Text style={styles.brand}>FORIRA</Text>
           </View>
-          <View style={styles.avatar}><Text style={styles.avatarText}>ف</Text></View>
+          <Pressable onPress={() => router.push("/login")} style={styles.avatar}><Text style={styles.avatarText}>ف</Text></Pressable>
         </View>
 
         <View style={styles.mapPanel}>
@@ -79,7 +79,7 @@ export default function HomeScreen() {
 
         <View style={styles.bottomLinks}>
           <Text style={styles.bottomLink}>طلباتي</Text>
-          <Text style={styles.bottomLink}>حسابي</Text>
+          <Pressable onPress={() => router.push("/login")}><Text style={styles.bottomLink}>حسابي</Text></Pressable>
           <Text style={styles.bottomLink}>المساعدة</Text>
         </View>
       </ScrollView>
