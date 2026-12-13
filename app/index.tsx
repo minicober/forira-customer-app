@@ -45,7 +45,15 @@ export default function HomeScreen() {
   const [selecting, setSelecting] = useState<"pickup" | "destination">("pickup");
   const [locating, setLocating] = useState(false);
   const [resolvingAddress, setResolvingAddress] = useState(false);
-  const [quoteLoading, setQuoteLoading] = useState(false);\n  const mapRef = useRef<WebView>(null);\n\n  useEffect(() => {\n    if (pickupPoint) mapRef.current?.postMessage(JSON.stringify({ type: "pin", kind: "pickup", ...pickupPoint }));\n  }, [pickupPoint]);\n  useEffect(() => {\n    if (destinationPoint) mapRef.current?.postMessage(JSON.stringify({ type: "pin", kind: "destination", ...destinationPoint }));\n  }, [destinationPoint]);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const mapRef = useRef<WebView>(null);
+
+  useEffect(() => {
+    if (pickupPoint) mapRef.current?.postMessage(JSON.stringify({ type: "pin", kind: "pickup", ...pickupPoint }));
+  }, [pickupPoint]);
+  useEffect(() => {
+    if (destinationPoint) mapRef.current?.postMessage(JSON.stringify({ type: "pin", kind: "destination", ...destinationPoint }));
+  }, [destinationPoint]);
 
   async function setPointFromMap(point: Point) {
     if (selecting === "pickup") setPickupPoint(point);
@@ -75,7 +83,8 @@ export default function HomeScreen() {
       }
       const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const point = { latitude: current.coords.latitude, longitude: current.coords.longitude };
-      mapRef.current?.postMessage(JSON.stringify({ type: "center", kind: selecting, ...point }));\n      await setPointFromMap(point);
+      mapRef.current?.postMessage(JSON.stringify({ type: "center", kind: selecting, ...point }));
+      await setPointFromMap(point);
     } catch {
       Alert.alert("تعذر تحديد الموقع", "تأكد من تشغيل GPS ثم حاول مرة أخرى.");
     } finally {
