@@ -50,7 +50,7 @@ export default function OrderChatScreen() {
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
-      playerRef.current?.remove();
+      playerRef.current?.release();
       playerRef.current = null;
     };
   }, [load, orderId]);
@@ -76,7 +76,7 @@ export default function OrderChatScreen() {
       }
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
       await recorder.prepareToRecordAsync();
-      recorder.record({ forDuration: 90 });
+      recorder.record();
     } catch (error) {
       Alert.alert("تعذر بدء التسجيل", error instanceof Error ? error.message : "حاول مرة أخرى.");
     } finally {
@@ -123,7 +123,7 @@ export default function OrderChatScreen() {
       }
       const { data, error } = await supabase.storage.from(VOICE_BUCKET).createSignedUrl(message.audio_path, 3600);
       if (error || !data?.signedUrl) throw error ?? new Error("تعذر فتح التسجيل.");
-      playerRef.current?.remove();
+      playerRef.current?.release();
       const player = createAudioPlayer(data.signedUrl);
       playerRef.current = player;
       setPlayingId(message.id);
@@ -161,7 +161,7 @@ export default function OrderChatScreen() {
             }}
           />
         )}
-        {recorderState.isRecording && <Text style={styles.recording}>● جاري التسجيل — اضغط «إنهاء وإرسال» عند الانتهاء (حد أقصى 90 ثانية)</Text>}
+        {recorderState.isRecording && <Text style={styles.recording}>● جاري التسجيل — اضغط «إنهاء وإرسال» عند الانتهاء</Text>}
         <View style={styles.composer}>
           <Pressable disabled={sending || recordingBusy || !recorderState.isRecording} onPress={() => void stopAndSendVoice()} style={[styles.voiceSend, (!recorderState.isRecording || sending) && styles.disabled]}>
             <Text style={styles.sendText}>إنهاء وإرسال</Text>
