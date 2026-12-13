@@ -60,13 +60,14 @@ export default function PaymentScreen() {
           : "لم يتم إنشاء الطلب. لم يتم خصم أي مبلغ؛ حاول مرة أخرى.");
         return;
       }
-      if (method === "instapay") {
-        Alert.alert("تم إرسال طلبك للكباتن", "بعد قبول كابتن للطلب ستظهر بيانات InstaPay الخاصة به. حوّل له مباشرة ثم اضغط «تم التحويل»، والكابتن يؤكد الاستلام بنفسه.");
-      } else {
-        Alert.alert("تم إنشاء الطلب", "طلبك الآن في انتظار قبول كابتن. الدفع النقدي يتم مباشرة معه.");
-      }
       setCustomerNotified(true);
-      setTimeout(() => router.replace("/orders"), 900);
+      Alert.alert(
+        method === "instapay" ? "تم إرسال طلبك للكباتن" : "تم إنشاء الطلب",
+        method === "instapay"
+          ? "بعد قبول كابتن للطلب ستظهر بيانات InstaPay الخاصة به. حوّل له مباشرة ثم اضغط «تم التحويل»، والكابتن يؤكد الاستلام بنفسه."
+          : "طلبك الآن في انتظار قبول كابتن. الدفع النقدي يتم مباشرة معه.",
+        [{ text: "متابعة طلباتي", onPress: () => router.replace("/orders") }]
+      );
     } catch {
       Alert.alert("مشكلة اتصال", "تعذر إنشاء الطلب الآن. حاول مرة أخرى.");
     } finally {
@@ -82,7 +83,16 @@ export default function PaymentScreen() {
         <Text style={styles.title}>اختار طريقة الدفع</Text>
         <Text style={styles.subtitle}>الدفع يتم مباشرة بين العميل والكابتن</Text>
 
-        {routePoints.length > 1 ? (\n          <View style={styles.routeMap}>\n            <MapView style={StyleSheet.absoluteFill} initialRegion={routeRegion} scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}>\n              <Polyline coordinates={routePoints} strokeColor={BLUE} strokeWidth={5} />\n              <Marker coordinate={routePoints[0]} title="مكان الاستلام" pinColor={BLUE} />\n              <Marker coordinate={routePoints[routePoints.length - 1]} title="الوجهة" pinColor={GOLD} />\n            </MapView>\n          </View>\n        ) : null}\n        <View style={styles.tripCard}>
+        {routePoints.length > 1 ? (
+          <View style={styles.routeMap}>
+            <MapView style={StyleSheet.absoluteFill} initialRegion={routeRegion} scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}>
+              <Polyline coordinates={routePoints} strokeColor={BLUE} strokeWidth={5} />
+              <Marker coordinate={routePoints[0]} title="مكان الاستلام" pinColor={BLUE} />
+              <Marker coordinate={routePoints[routePoints.length - 1]} title="الوجهة" pinColor={GOLD} />
+            </MapView>
+          </View>
+        ) : null}
+        <View style={styles.tripCard}>
           <Text style={styles.tripTitle}>ملخص الطلب</Text>
           <Text style={styles.tripLine}>نوع الطلب: {params.orderType === "delivery" ? "توصيل طرد" : "توصيلة أفراد"}</Text>
           <Text style={styles.tripLine}>الاستلام: {params.pickup || "غير محدد"}</Text>
@@ -148,7 +158,8 @@ const styles = StyleSheet.create({
   brand: { color: NAVY, fontSize: 22, fontWeight: "900", letterSpacing: 2, textAlign: "right", marginTop: 10 },
   title: { color: NAVY, fontSize: 23, fontWeight: "900", textAlign: "right", marginTop: 24 },
   subtitle: { color: MUTED, textAlign: "right", marginTop: 6, marginBottom: 20 },
-  routeMap: { height: 190, borderRadius: 18, overflow: "hidden", marginBottom: 14, backgroundColor: "#E5EAF1" },\n  tripCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: "#E5E9F0" },
+  routeMap: { height: 190, borderRadius: 18, overflow: "hidden", marginBottom: 14, backgroundColor: "#E5EAF1" },
+  tripCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: "#E5E9F0" },
   tripTitle: { color: NAVY, textAlign: "right", fontSize: 15, fontWeight: "900", marginBottom: 8 },
   tripLine: { color: MUTED, textAlign: "right", fontSize: 12, lineHeight: 21 },
   amountCard: { backgroundColor: NAVY, borderRadius: 20, padding: 20, marginBottom: 18 },
@@ -163,7 +174,10 @@ const styles = StyleSheet.create({
   radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: BLUE },
   methodTitle: { color: NAVY, textAlign: "right", fontSize: 16, fontWeight: "800", marginTop: 10 },
   methodDesc: { color: MUTED, textAlign: "right", fontSize: 12, lineHeight: 19, marginTop: 5 },
-  packageCard: { backgroundColor: "#FFFFFF", borderRadius: 16, padding: 15, marginBottom: 14, borderWidth: 1, borderColor: "#E5E9F0" },\n  packageLabel: { color: NAVY, textAlign: "right", fontSize: 13, fontWeight: "800" },\n  packageInput: { color: NAVY, minHeight: 52, textAlignVertical: "top", paddingTop: 10 },\n  infoCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 17, marginTop: 5, borderWidth: 1, borderColor: "#E5E9F0" },
+  packageCard: { backgroundColor: "#FFFFFF", borderRadius: 16, padding: 15, marginBottom: 14, borderWidth: 1, borderColor: "#E5E9F0" },
+  packageLabel: { color: NAVY, textAlign: "right", fontSize: 13, fontWeight: "800" },
+  packageInput: { color: NAVY, minHeight: 52, textAlignVertical: "top", paddingTop: 10 },
+  infoCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 17, marginTop: 5, borderWidth: 1, borderColor: "#E5E9F0" },
   infoTitle: { color: NAVY, fontSize: 15, fontWeight: "800", textAlign: "right", marginBottom: 9 },
   infoText: { color: MUTED, fontSize: 12, lineHeight: 21, textAlign: "right", marginTop: 5 },
   notice: { color: BLUE, fontSize: 11, lineHeight: 18, textAlign: "right", marginTop: 12, fontWeight: "700" },
