@@ -1,6 +1,4 @@
 import { useState } from "react";
-import { Image } from "react-native";
-import * as ImagePicker from "expo-image-picker";
 import { SafeAreaView, ScrollView, View, Text, Pressable, StyleSheet, Alert } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 
@@ -16,34 +14,17 @@ export default function PaymentScreen() {
   const amount = Number(params.amount ?? 20);
   const safeAmount = Number.isFinite(amount) && amount >= 0 ? amount : 20;
   const [method, setMethod] = useState<Method>("cash");
-  const [receiptUri, setReceiptUri] = useState<string | null>(null);
-
-  async function chooseReceipt() {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert("محتاجين إذن الصور", "اسمح للتطبيق بالوصول للصور علشان تختار إيصال التحويل.");
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      quality: 0.8,
-    });
-    if (!result.canceled && result.assets[0]?.uri) {
-      setReceiptUri(result.assets[0].uri);
-    }
-  }
+  const [customerNotified, setCustomerNotified] = useState(false);
 
   function continuePayment() {
-    if (method === "instapay" && !receiptUri) {
-      Alert.alert("أرفق إيصال التحويل", "اختار صورة إيصال InstaPay قبل المتابعة.");
+    if (method === "cash") {
+      Alert.alert("طريقة الدفع", "تم اختيار الدفع النقدي. يتم تسوية المبلغ مباشرة مع الكابتن.");
       return;
     }
+    setCustomerNotified(true);
     Alert.alert(
-      "تم اختيار طريقة الدفع",
-      method === "cash"
-        ? "تم اختيار الدفع النقدي. ربط تأكيد الطلب بالخادم سيضاف في مرحلة ربط قاعدة البيانات."
-        : "تم إرفاق صورة الإيصال محليًا. رفع الإيصال والتحقق منه يحتاج ربط قاعدة البيانات."
+      "الخطوة التالية",
+      "بعد قبول الكابتن للطلب، سيظهر لك حساب InstaPay الخاص به. حوّل المبلغ مباشرة إليه، ثم اضغط «تم التحويل» لإبلاغه. الكابتن هو من يؤكد استلام المبلغ."
     );
   }
 
@@ -53,46 +34,47 @@ export default function PaymentScreen() {
         <Pressable onPress={() => router.back()} style={styles.back}><Text style={styles.backText}>→ رجوع</Text></Pressable>
         <Text style={styles.brand}>FORIRA</Text>
         <Text style={styles.title}>اختار طريقة الدفع</Text>
-        <Text style={styles.subtitle}>طريقة آمنة وواضحة لإتمام طلبك</Text>
+        <Text style={styles.subtitle}>الدفع يتم مباشرة بين العميل والكابتن</Text>
 
         <View style={styles.amountCard}>
           <Text style={styles.amountLabel}>المبلغ المطلوب</Text>
           <Text style={styles.amount}>{safeAmount.toFixed(2)} جنيه</Text>
         </View>
 
-        <Pressable onPress={() => setMethod("cash")} style={[styles.method, method === "cash" && styles.selected]}>
+        <Pressable onPress={() => { setMethod("cash"); setCustomerNotified(false); }} style={[styles.method, method === "cash" && styles.selected]}>
           <View style={styles.methodTop}>
             <Text style={styles.methodIcon}>ج</Text>
             <View style={styles.radio}>{method === "cash" ? <View style={styles.radioDot} /> : null}</View>
           </View>
           <Text style={styles.methodTitle}>كاش</Text>
-          <Text style={styles.methodDesc}>ادفع نقدًا للكابتن عند إتمام الطلب.</Text>
+          <Text style={styles.methodDesc}>ادفع نقدًا للكابتن مباشرة.</Text>
         </Pressable>
 
-        <Pressable onPress={() => setMethod("instapay")} style={[styles.method, method === "instapay" && styles.selected]}>
+        <Pressable onPress={() => { setMethod("instapay"); setCustomerNotified(false); }} style={[styles.method, method === "instapay" && styles.selected]}>
           <View style={styles.methodTop}>
             <Text style={styles.instaLogo}>InstaPay</Text>
             <View style={styles.radio}>{method === "instapay" ? <View style={styles.radioDot} /> : null}</View>
           </View>
-          <Text style={styles.methodTitle}>تحويل InstaPay</Text>
-          <Text style={styles.methodDesc}>حوّل قيمة الطلب وارفق صورة الإيصال لمراجعتها.</Text>
+          <Text style={styles.methodTitle}>تحويل InstaPay مباشر</Text>
+          <Text style={styles.methodDesc}>حوّل المبلغ إلى حساب الكابتن بعد قبوله الطلب، من غير رفع إيصال أو انتظار موافقة الإدارة.</Text>
         </Pressable>
 
         {method === "instapay" ? (
-          <View style={styles.receiptCard}>
-            <Text style={styles.receiptTitle}>إيصال التحويل</Text>
-            <Text style={styles.receiptNote}>بيانات حساب InstaPay المعتمد ستظهر هنا بعد إضافتها من لوحة الإدارة.</Text>
-            <Pressable onPress={chooseReceipt} style={styles.uploadButton}>
-              <Text style={styles.uploadText}>{receiptUri ? "تغيير صورة الإيصال" : "اختيار صورة الإيصال"}</Text>
-            </Pressable>
-            {receiptUri ? <Image source={{ uri: receiptUri }} style={styles.preview} resizeMode="contain" /> : null}
+          <View style={styles.infoCard}>
+            <Text style={styles.infoTitle}>طريقة التحويل</Text>
+            <Text style={styles.infoText}>١. بعد قبول الطلب، يظهر لك رقم الهاتف أو عنوان InstaPay الذي يحدده الكابتن.</Text>
+            <Text style={styles.infoText}>٢. حوّل قيمة الطلب مباشرة من تطبيق InstaPay.</Text>
+            <Text style={styles.infoText}>٣. اضغط «تم التحويل» لإبلاغ الكابتن.</Text>
+            <Text style={styles.infoText}>٤. الكابتن يؤكد استلام المبلغ من داخل تطبيقه.</Text>
+            <Text style={styles.notice}>بيانات حساب الكابتن ستظهر بعد ربطها بملفه في النظام.</Text>
           </View>
         ) : null}
 
         <Pressable onPress={continuePayment} style={styles.confirm}>
-          <Text style={styles.confirmText}>متابعة</Text>
+          <Text style={styles.confirmText}>{method === "instapay" ? "متابعة إلى التحويل" : "تأكيد طريقة الدفع"}</Text>
         </Pressable>
-        <Text style={styles.footnote}>لن يتم اعتبار تحويل InstaPay مدفوعًا إلا بعد مراجعة الإيصال وتأكيده من النظام.</Text>
+        {customerNotified ? <Text style={styles.success}>تم توضيح خطوات التحويل. تأكيد الاستلام النهائي يكون من الكابتن.</Text> : null}
+        <Text style={styles.footnote}>فوريرا لا تخصم المبلغ ولا تؤكد التحويل تلقائيًا؛ تأكيد استلام InstaPay يتم يدويًا من الكابتن.</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -117,14 +99,13 @@ const styles = StyleSheet.create({
   radio: { width: 21, height: 21, borderRadius: 11, borderWidth: 2, borderColor: BLUE, alignItems: "center", justifyContent: "center" },
   radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: BLUE },
   methodTitle: { color: NAVY, textAlign: "right", fontSize: 16, fontWeight: "800", marginTop: 10 },
-  methodDesc: { color: MUTED, textAlign: "right", fontSize: 12, marginTop: 5 },
-  receiptCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 17, marginTop: 5, borderWidth: 1, borderColor: "#E5E9F0" },
-  receiptTitle: { color: NAVY, fontSize: 15, fontWeight: "800", textAlign: "right" },
-  receiptNote: { color: MUTED, fontSize: 12, lineHeight: 19, textAlign: "right", marginTop: 8 },
-  uploadButton: { backgroundColor: "#EEF2F8", borderRadius: 12, padding: 14, marginTop: 14 },
-  uploadText: { color: BLUE, fontWeight: "800", textAlign: "center" },
-  preview: { width: "100%", height: 190, marginTop: 12, borderRadius: 10 },
+  methodDesc: { color: MUTED, textAlign: "right", fontSize: 12, lineHeight: 19, marginTop: 5 },
+  infoCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 17, marginTop: 5, borderWidth: 1, borderColor: "#E5E9F0" },
+  infoTitle: { color: NAVY, fontSize: 15, fontWeight: "800", textAlign: "right", marginBottom: 9 },
+  infoText: { color: MUTED, fontSize: 12, lineHeight: 21, textAlign: "right", marginTop: 5 },
+  notice: { color: BLUE, fontSize: 11, lineHeight: 18, textAlign: "right", marginTop: 12, fontWeight: "700" },
   confirm: { backgroundColor: BLUE, borderRadius: 15, padding: 16, alignItems: "center", marginTop: 18 },
   confirmText: { color: "#FFFFFF", fontSize: 15, fontWeight: "900" },
+  success: { color: BLUE, textAlign: "center", fontWeight: "700", fontSize: 12, marginTop: 12 },
   footnote: { color: MUTED, fontSize: 11, lineHeight: 17, textAlign: "center", marginTop: 12 }
 });
