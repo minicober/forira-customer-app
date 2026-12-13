@@ -2,7 +2,7 @@ import { useState } from "react";
 import { SafeAreaView, ScrollView, View, Text, Pressable, StyleSheet, Alert, TextInput, ActivityIndicator, Image } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { supabase } from "../src/lib/supabase";
-import MapView, { Marker, Polyline, Region } from "react-native-maps";
+import { WebView } from "react-native-webview";
 import { decodePolyline } from "../src/lib/polyline";
 import * as ImagePicker from "expo-image-picker";
 import { decode } from "base64-arraybuffer";
@@ -18,12 +18,6 @@ export default function PaymentScreen() {
   const params = useLocalSearchParams<{ quoteId?: string; amount?: string; pickup?: string; destination?: string; distanceKm?: string; routePolyline?: string; orderType?: string }>();
   const amount = Number(params.amount ?? 20);
   const routePoints = params.routePolyline ? decodePolyline(params.routePolyline) : [];
-  const routeRegion: Region = routePoints.length ? {
-    latitude: (Math.min(...routePoints.map(p => p.latitude)) + Math.max(...routePoints.map(p => p.latitude))) / 2,
-    longitude: (Math.min(...routePoints.map(p => p.longitude)) + Math.max(...routePoints.map(p => p.longitude))) / 2,
-    latitudeDelta: Math.max(0.02, (Math.max(...routePoints.map(p => p.latitude)) - Math.min(...routePoints.map(p => p.latitude))) * 1.7),
-    longitudeDelta: Math.max(0.02, (Math.max(...routePoints.map(p => p.longitude)) - Math.min(...routePoints.map(p => p.longitude))) * 1.7)
-  } : { latitude: 31.2001, longitude: 29.9187, latitudeDelta: 0.08, longitudeDelta: 0.08 };
   const safeAmount = Number.isFinite(amount) && amount >= 20 ? amount : 20;
   const [method, setMethod] = useState<Method>("cash");
   const [customerNotified, setCustomerNotified] = useState(false);
@@ -139,11 +133,9 @@ export default function PaymentScreen() {
 
         {routePoints.length > 1 ? (
           <View style={styles.routeMap}>
-            <MapView style={StyleSheet.absoluteFill} initialRegion={routeRegion} scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}>
-              <Polyline coordinates={routePoints} strokeColor={BLUE} strokeWidth={5} />
-              <Marker coordinate={routePoints[0]} title="مكان الاستلام" pinColor={BLUE} />
-              <Marker coordinate={routePoints[routePoints.length - 1]} title="الوجهة" pinColor={GOLD} />
-            </MapView>
+            <WebView originWhitelist={["https://*", "http://*", "about:"]} javaScriptEnabled domStorageEnabled
+              source={{ html: "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css\"><style>html,body,#map{height:100%;margin:0}</style></head><body><div id=\"map\"></div><script src=\"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js\"></script><script>const pts=" + JSON.stringify(routePoints) + ";const map=L.map(\"map\").fitBounds(pts);L.tileLayer(\"https://tile.openstreetmap.org/{z}/{x}/{y}.png\",{attribution:\"© OpenStreetMap\"}).addTo(map);L.polyline(pts,{color:\"#315A91\",weight:5}).addTo(map);L.marker(pts[0]).addTo(map).bindPopup(\"مكان الاستلام\");L.marker(pts[pts.length-1]).addTo(map).bindPopup(\"الوجهة\");</script></body></html>" }}
+              style={StyleSheet.absoluteFill} />
           </View>
         ) : null}
         <View style={styles.tripCard}>
