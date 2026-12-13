@@ -4,8 +4,10 @@ import { router, useLocalSearchParams } from "expo-router";
 import { createAudioPlayer, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from "expo-audio";
 import { supabase } from "../../src/lib/supabase";
 
-type Message = { id: string; order_id: string; sender_id: string; body: string | null; message_type: "text" | "voice"; audio_path: string | null; created_at: string };
-
+type Message = {
+  id: string; order_id: string; sender_id: string; body: string | null;
+  media_kind: "text" | "voice"; voice_url: string | null; created_at: string;
+};
 const NAVY = "#101C35";
 const BLUE = "#315A91";
 const MUTED = "#778197";
@@ -24,33 +26,35 @@ export default function OrderChatScreen() {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder);
   const playerRef = useRef<ReturnType<typeof createAudioPlayer> | null>(null);
+  const recordingStartedAt = useRef<number>(0);
 
-  const load = useCallback(async () => {
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) { router.replace("/login"); return; }
+  const load = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    const { data: auth, error: authError } = await supabase.auth.getUser();
+    if (authError || !auth.user) { router.replace("/login"); return; }
     setUserId(auth.user.id);
-    const { data, error } = await supabase.from("order_messages")
-      .select("id,order_id,sender_id,body,message_type,audio_path,created_at")
-      .eq("order_id", orderId)
-      .order("created_at", { ascending: true })
-      .limit(200);
-    if (error) Alert.alert("تعذر تحميل المحادثة", error.message);
-    else setMessages((data ?? []) as Message[]);
+    const { data, error } = await supabase.functions.invoke("get-order-chat-messages", {
+      body: { order_id: orderId, limit: 50 }
+    });
+    if (error || data?.error) {
+      Alert.alert("تعذر تحميل المحادثة", data?.error || error?.message || "حاول مرة أخرى.");
+    } else {
+      setMessages((data?.messages ?? []) as Message[]);
+    }
     setLoading(false);
   }, [orderId]);
 
   useEffect(() => {
-    void load();
+    void load(true);
     void setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
-    const channel = supabase.channel("order-chat-" + orderId)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "order_messages", filter: "order_id=eq." + orderId }, payload => {
-        const incoming = payload.new as Message;
-        setMessages(current => current.some(m => m.id === incoming.id) ? current : [...current, incoming]);
+    const channel = supabase.channel("forira-chat-" + orderId)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages", filter: "order_id=eq." + orderId }, () => {
+        void load(false);
       })
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
-      playerRef.current?.release();
+      playerRef.current?.remove();
       playerRef.current = null;
     };
   }, [load, orderId]);
@@ -59,10 +63,16 @@ export default function OrderChatScreen() {
     const body = draft.trim();
     if (!body || sending || !userId) return;
     setSending(true);
-    const { error } = await supabase.from("order_messages").insert({ order_id: orderId, sender_id: userId, body, message_type: "text" });
-    setSending(false);
-    if (error) Alert.alert("تعذر إرسال الرسالة", error.message);
-    else setDraft("");
+    try {
+      const { data, error } = await supabase.functions.invoke("send-order-chat-message", {
+        body: { order_id: orderId, media_kind: "text", body }
+      });
+      if (error || data?.error) throw new Error(data?.error || error?.message || "تعذر إرسال الرسالة.");
+      setDraft("");
+      await load(false);
+    } catch (error) {
+      Alert.alert("تعذر إرسال الرسالة", error instanceof Error ? error.message : "حاول مرة أخرى.");
+    } finally { setSending(false); }
   }
 
   async function startVoiceRecording() {
@@ -76,18 +86,18 @@ export default function OrderChatScreen() {
       }
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
       await recorder.prepareToRecordAsync();
+      recordingStartedAt.current = Date.now();
       recorder.record();
     } catch (error) {
       Alert.alert("تعذر بدء التسجيل", error instanceof Error ? error.message : "حاول مرة أخرى.");
-    } finally {
-      setRecordingBusy(false);
-    }
+    } finally { setRecordingBusy(false); }
   }
 
   async function stopAndSendVoice() {
     if (sending || !userId) return;
     setSending(true);
     try {
+      const duration = Math.max(1, Math.min(180, Math.round((Date.now() - recordingStartedAt.current) / 1000)));
       await recorder.stop();
       const uri = recorder.uri;
       if (!uri) throw new Error("لم يتم حفظ التسجيل. حاول مرة أخرى.");
@@ -95,36 +105,35 @@ export default function OrderChatScreen() {
       const response = await fetch(uri);
       const blob = await response.blob();
       const { error: uploadError } = await supabase.storage.from(VOICE_BUCKET).upload(path, blob, {
-        contentType: "audio/mp4",
-        upsert: false,
+        contentType: "audio/mp4", upsert: false,
       });
       if (uploadError) throw uploadError;
-      const { error: messageError } = await supabase.from("order_messages").insert({
-        order_id: orderId, sender_id: userId, body: null, message_type: "voice", audio_path: path,
+      const { data, error } = await supabase.functions.invoke("send-order-chat-message", {
+        body: { order_id: orderId, media_kind: "voice", voice_path: path, voice_duration_seconds: duration }
       });
-      if (messageError) {
+      if (error || data?.error) {
         await supabase.storage.from(VOICE_BUCKET).remove([path]);
-        throw messageError;
+        throw new Error(data?.error || error?.message || "تعذر إرسال التسجيل.");
       }
+      await load(false);
     } catch (error) {
       Alert.alert("تعذر إرسال الرسالة الصوتية", error instanceof Error ? error.message : "حاول مرة أخرى.");
-    } finally {
-      setSending(false);
-    }
+    } finally { setSending(false); }
   }
 
   async function playVoice(message: Message) {
-    if (!message.audio_path) return;
+    if (!message.voice_url) {
+      Alert.alert("التسجيل غير متاح", "أعد تحميل المحادثة وحاول مرة أخرى.");
+      return;
+    }
     try {
       if (playingId === message.id && playerRef.current?.playing) {
         playerRef.current.pause();
         setPlayingId(null);
         return;
       }
-      const { data, error } = await supabase.storage.from(VOICE_BUCKET).createSignedUrl(message.audio_path, 3600);
-      if (error || !data?.signedUrl) throw error ?? new Error("تعذر فتح التسجيل.");
-      playerRef.current?.release();
-      const player = createAudioPlayer(data.signedUrl);
+      playerRef.current?.remove();
+      const player = createAudioPlayer(message.voice_url);
       playerRef.current = player;
       setPlayingId(message.id);
       player.play();
@@ -135,23 +144,21 @@ export default function OrderChatScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={8}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={8}>
         <View style={styles.header}>
           <Pressable onPress={() => router.back()}><Text style={styles.back}>رجوع</Text></Pressable>
           <View><Text style={styles.title}>محادثة الطلب</Text><Text style={styles.subtitle}>رسائل نصية وصوتية بينك وبين الكابتن</Text></View>
         </View>
         {loading ? <ActivityIndicator color={BLUE} style={{ marginTop: 35 }} /> : (
           <FlatList
-            ref={listRef}
-            data={messages}
-            keyExtractor={item => item.id}
+            ref={listRef} data={messages} keyExtractor={item => item.id}
             contentContainerStyle={styles.list}
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
-            ListEmptyComponent={<Text style={styles.empty}>ابدأ المحادثة برسالة للكابتن بعد قبوله الطلب.</Text>}
+            ListEmptyComponent={<Text style={styles.empty}>ابدأ المحادثة بعد قبول الكابتن للطلب.</Text>}
             renderItem={({ item }) => {
               const mine = item.sender_id === userId;
               return <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-                {item.message_type === "voice" ? (
+                {item.media_kind === "voice" ? (
                   <Pressable onPress={() => void playVoice(item)} style={styles.voiceButton}>
                     <Text style={[styles.voiceText, mine && styles.mineText]}>{playingId === item.id ? "إيقاف الصوت" : "▶ تشغيل الرسالة الصوتية"}</Text>
                   </Pressable>
