@@ -76,6 +76,22 @@ export default function OrdersScreen() {
     return () => clearInterval(timer);
   }, [loadOrders]);
 
+
+  async function reportInstapaySent(orderId: string) {
+    Alert.alert("تأكيد التحويل", "هل حولت المبلغ فعلًا إلى حساب الكابتن عبر InstaPay؟", [
+      { text: "رجوع", style: "cancel" },
+      { text: "نعم، تم التحويل", onPress: async () => {
+        const { data, error } = await supabase.rpc("customer_report_instapay_sent", { p_order_id: orderId });
+        if (error || !data) {
+          Alert.alert("تعذر تسجيل التحويل", "تأكد أن الكابتن قبل الطلب وأن طريقة الدفع InstaPay، ثم حاول مرة أخرى.");
+          return;
+        }
+        setOrders(current => current.map(order => order.id === orderId ? { ...order, payment_status: "customer_reported_sent" } : order));
+        Alert.alert("تم إبلاغ الكابتن", "تم تسجيل بلاغ التحويل. يظل الدفع غير مؤكد حتى يؤكد الكابتن استلامه بنفسه.");
+      }}
+    ]);
+  }
+
   function confirmCancel(orderId: string) {
     Alert.alert("إلغاء الطلب", "هل تريد إلغاء الطلب؟", [
       { text: "رجوع", style: "cancel" },
@@ -144,6 +160,15 @@ export default function OrdersScreen() {
                   <View style={styles.instaBox}>
                     <Text style={styles.instaTitle}>بيانات InstaPay للكابتن</Text>
                     <Text style={styles.instaHandle}>{captainDetails[order.id].captain?.instapay_handle}</Text>
+                    {order.payment_status === "unpaid" ? (
+                      <Pressable style={styles.reportTransfer} onPress={() => reportInstapaySent(order.id)}>
+                        <Text style={styles.reportTransferText}>تم التحويل للكابتن</Text>
+                      </Pressable>
+                    ) : order.payment_status === "customer_reported_sent" ? (
+                      <Text style={styles.pendingTransfer}>تم إبلاغ الكابتن — في انتظار تأكيد الاستلام</Text>
+                    ) : order.payment_status === "confirmed" ? (
+                      <Text style={styles.confirmedTransfer}>الكابتن أكد استلام المبلغ</Text>
+                    ) : null}
                   </View>
                 ) : null}
                 {captainDetails[order.id].location ? (
@@ -203,6 +228,10 @@ const styles = StyleSheet.create({
   instaBox: { backgroundColor: "#FFFFFF", borderRadius: 10, padding: 10, marginTop: 9 },
   instaTitle: { color: MUTED, textAlign: "right", fontSize: 10 },
   instaHandle: { color: NAVY, textAlign: "right", fontSize: 13, fontWeight: "900", marginTop: 4 },
+  reportTransfer: { backgroundColor: BLUE, borderRadius: 9, padding: 10, marginTop: 10 },
+  reportTransferText: { color: "#FFFFFF", textAlign: "center", fontWeight: "900", fontSize: 12 },
+  pendingTransfer: { color: "#9A6B20", textAlign: "right", fontSize: 11, fontWeight: "800", marginTop: 9 },
+  confirmedTransfer: { color: "#28734B", textAlign: "right", fontSize: 11, fontWeight: "800", marginTop: 9 },
   trackingMap: { height: 165, borderRadius: 12, overflow: "hidden", marginTop: 10, backgroundColor: "#E5EAF1" },
   locationText: { color: BLUE, textAlign: "right", fontSize: 10, marginTop: 8 },
   empty: { alignItems: "center", backgroundColor: "#FFFFFF", borderRadius: 20, padding: 24, marginTop: 28 },
