@@ -10,9 +10,9 @@ const MUTED = "#778197";
 type Method = "cash" | "instapay";
 
 export default function PaymentScreen() {
-  const params = useLocalSearchParams<{ amount?: string }>();
+  const params = useLocalSearchParams<{ amount?: string; pickup?: string; destination?: string; distanceKm?: string; orderType?: string }>();
   const amount = Number(params.amount ?? 20);
-  const safeAmount = Number.isFinite(amount) && amount >= 0 ? amount : 20;
+  const safeAmount = Number.isFinite(amount) && amount >= 20 ? amount : 20;
   const [method, setMethod] = useState<Method>("cash");
   const [customerNotified, setCustomerNotified] = useState(false);
 
@@ -35,6 +35,14 @@ export default function PaymentScreen() {
         <Text style={styles.brand}>FORIRA</Text>
         <Text style={styles.title}>اختار طريقة الدفع</Text>
         <Text style={styles.subtitle}>الدفع يتم مباشرة بين العميل والكابتن</Text>
+
+        <View style={styles.tripCard}>
+          <Text style={styles.tripTitle}>ملخص الطلب</Text>
+          <Text style={styles.tripLine}>نوع الطلب: {params.orderType === "delivery" ? "توصيل طرد" : "توصيلة أفراد"}</Text>
+          <Text style={styles.tripLine}>الاستلام: {params.pickup || "غير محدد"}</Text>
+          <Text style={styles.tripLine}>الوجهة: {params.destination || "غير محددة"}</Text>
+          <Text style={styles.tripLine}>المسافة التقديرية: {params.distanceKm || "—"} كم</Text>
+        </View>
 
         <View style={styles.amountCard}>
           <Text style={styles.amountLabel}>المبلغ المطلوب</Text>
@@ -88,6 +96,9 @@ const styles = StyleSheet.create({
   brand: { color: NAVY, fontSize: 22, fontWeight: "900", letterSpacing: 2, textAlign: "right", marginTop: 10 },
   title: { color: NAVY, fontSize: 23, fontWeight: "900", textAlign: "right", marginTop: 24 },
   subtitle: { color: MUTED, textAlign: "right", marginTop: 6, marginBottom: 20 },
+  tripCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: "#E5E9F0" },
+  tripTitle: { color: NAVY, textAlign: "right", fontSize: 15, fontWeight: "900", marginBottom: 8 },
+  tripLine: { color: MUTED, textAlign: "right", fontSize: 12, lineHeight: 21 },
   amountCard: { backgroundColor: NAVY, borderRadius: 20, padding: 20, marginBottom: 18 },
   amountLabel: { color: "#D5DCE8", textAlign: "right", fontSize: 13 },
   amount: { color: "#FFFFFF", textAlign: "right", fontSize: 28, fontWeight: "900", marginTop: 7 },
