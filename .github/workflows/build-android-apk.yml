@@ -14,7 +14,7 @@ on:
       - ".github/workflows/build-android-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -49,10 +49,23 @@ jobs:
           cd android
           ./gradlew --no-daemon assembleRelease
 
-      - name: Upload standalone APK
+      - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: forira-customer-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish public APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="customer-v0.1.0"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" android/app/build/outputs/apk/release/app-release.apk \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "FORIRA Customer Android" \
+              --notes "Standalone Android APK for FORIRA customer app."
+          gh release upload "$TAG" android/app/build/outputs/apk/release/app-release.apk#forira-customer.apk \
+            --repo "$GITHUB_REPOSITORY" --clobber
