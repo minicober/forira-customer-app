@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "FORIRA",
+    "slug": "forira-customer-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "forira",
+    "newArchEnabled": true,
+    "plugins": ["expo-router"],
+    "android": {
+      "package": "com.forira.customer",
+      "adaptiveIcon": {
+        "backgroundColor": "#101C35"
+      }
+    },
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
