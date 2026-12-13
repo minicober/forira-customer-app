@@ -220,7 +220,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.bottomLinks}>
-          <Pressable onPress={() => router.push("/login")}><Text style={styles.bottomLink}>طلباتي</Text></Pressable>
+          <Pressable onPress={() => router.push("/orders")}><Text style={styles.bottomLink}>طلباتي</Text></Pressable>
           <Pressable onPress={() => router.push("/profile")}><Text style={styles.bottomLink}>حسابي</Text></Pressable>
           <Text style={styles.bottomLink}>المساعدة</Text>
         </View>
