@@ -9,6 +9,13 @@
     "newArchEnabled": true,
     "plugins": [
       "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "السماح لفوريرا باختيار صورة للطرد من معرض الصور.",
+          "cameraPermission": "السماح لفوريرا بتصوير الطرد بالكاميرا."
+        }
+      ],
       "react-native-maps",
       [
         "expo-location",
