@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { router } from "expo-router";
+import { calculateForiraFare } from "../src/lib/pricing";
 import {
   SafeAreaView,
   ScrollView,
@@ -19,6 +20,10 @@ export default function HomeScreen() {
   const [orderType, setOrderType] = useState<"ride" | "delivery">("ride");
   const [pickup, setPickup] = useState("");
   const [destination, setDestination] = useState("");
+  const [distanceKm, setDistanceKm] = useState("");
+  const parsedDistance = Number(distanceKm.replace(",", "."));
+  const validDistance = distanceKm.trim().length > 0 && Number.isFinite(parsedDistance) && parsedDistance > 0;
+  const estimatedFare = validDistance ? calculateForiraFare(parsedDistance) : 20;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -70,11 +75,24 @@ export default function HomeScreen() {
             <Text style={styles.fieldDestination}>●</Text>
             <TextInput value={destination} onChangeText={setDestination} placeholder="رايح فين؟" placeholderTextColor="#929BAD" style={styles.field} textAlign="right" />
           </View>
-          <Pressable onPress={() => router.push("/payment")} style={styles.primaryButton}>
-            <Text style={styles.primaryButtonText}>عرض طرق الدفع (معاينة)</Text>
+          <View style={styles.fieldDivider} />
+          <View style={styles.fieldRow}>
+            <Text style={styles.fieldDestination}>كم</Text>
+            <TextInput value={distanceKm} onChangeText={setDistanceKm} placeholder="المسافة بالكيلومتر (تقديرية)" placeholderTextColor="#929BAD" style={styles.field} textAlign="right" keyboardType="decimal-pad" />
+          </View>
+          <View style={styles.farePreview}>
+            <Text style={styles.fareLabel}>السعر التقديري</Text>
+            <Text style={styles.fareValue}>{estimatedFare.toFixed(2)} جنيه</Text>
+          </View>
+          <Pressable onPress={() => {
+            if (!pickup.trim() || !destination.trim()) { Alert.alert("بيانات الرحلة ناقصة", "اكتب مكان الاستلام والوجهة أولاً."); return; }
+            if (!validDistance) { Alert.alert("المسافة مطلوبة", "اكتب المسافة التقديرية بالكيلومتر أولاً. سيتم استبدالها لاحقًا بالمسافة المحسوبة من الخريطة."); return; }
+            router.push({ pathname: "/payment", params: { amount: String(estimatedFare), distanceKm: String(parsedDistance), pickup: pickup.trim(), destination: destination.trim(), orderType } });
+          }} style={styles.primaryButton}>
+            <Text style={styles.primaryButtonText}>متابعة واختيار الدفع</Text>
             <Text style={styles.buttonArrow}>←</Text>
           </Pressable>
-          <Text style={styles.priceNote}>التعريفة الموحدة: ١٥ جنيه فتح العداد + ٥ جنيه لكل كم · حد أدنى ٢٠ جنيه</Text>
+          <Text style={styles.priceNote}>نفس التعريفة للمشاوير والطرود: ١٥ جنيه فتح العداد + ٥ جنيه لكل كم · حد أدنى ٢٠ جنيه. المسافة حاليًا تقديرية لحين ربط الخريطة.</Text>
         </View>
 
         <View style={styles.bottomLinks}>
@@ -127,6 +145,9 @@ const styles = StyleSheet.create({
   primaryButton: { backgroundColor: BLUE, minHeight: 50, borderRadius: 14, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 12 },
   primaryButtonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "800" },
   buttonArrow: { color: "#FFFFFF", fontSize: 18 },
+  farePreview: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", backgroundColor: "#F4F6FA", borderRadius: 12, padding: 12, marginTop: 10 },
+  fareLabel: { color: MUTED, fontSize: 12, fontWeight: "700" },
+  fareValue: { color: NAVY, fontSize: 17, fontWeight: "900" },
   priceNote: { color: MUTED, fontSize: 10, textAlign: "center", marginTop: 12 },
   bottomLinks: { flexDirection: "row-reverse", justifyContent: "space-around", paddingTop: 22 },
   bottomLink: { color: MUTED, fontSize: 12, fontWeight: "700" }
