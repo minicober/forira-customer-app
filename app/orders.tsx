@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Linking } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { ActivityIndicator, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View, Alert } from "react-native";
 import { supabase } from "../src/lib/supabase";
@@ -19,11 +20,13 @@ type Order = {
   status: string;
   created_at: string;
 };
+type CaptainInfo = { full_name: string | null; phone: string | null; avatar_path: string | null; rating: number | null; trips_count: number | null; instapay_handle: string | null };
+type CaptainDetails = { available: boolean; captain?: CaptainInfo; location?: { latitude: number; longitude: number; heading: number | null; updated_at: string } | null };
 
 const statusLabels: Record<string, string> = {
   pending: "في انتظار كابتن",
   accepted: "تم قبول الطلب",
-  arrived: "الكابتن وصل للاستلام",
+  at_pickup: "الكابتن وصل للاستلام",
   picked_up: "الرحلة بدأت",
   in_progress: "الرحلة جارية",
   completed: "مكتمل",
@@ -35,6 +38,7 @@ export default function OrdersScreen() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [captainDetails, setCaptainDetails] = useState<Record<string, CaptainDetails>>({});
 
   const loadOrders = useCallback(async (pull = false) => {
     if (pull) setRefreshing(true); else setLoading(true);
@@ -48,13 +52,24 @@ export default function OrdersScreen() {
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
-      setOrders((data ?? []) as Order[]);
+      const nextOrders = (data ?? []) as Order[];
+      setOrders(nextOrders);
+      const active = nextOrders.filter(o => ["accepted", "at_pickup", "picked_up", "in_progress"].includes(o.status));
+      const details = await Promise.all(active.map(async order => {
+        const { data: detail } = await supabase.rpc("get_customer_order_captain_details", { p_order_id: order.id });
+        return [order.id, (detail ?? { available: false }) as CaptainDetails] as const;
+      }));
+      setCaptainDetails(Object.fromEntries(details));
     } catch (e: any) {
       Alert.alert("تعذر تحميل الطلبات", e?.message ?? "حاول مرة أخرى.");
     } finally { setLoading(false); setRefreshing(false); }
   }, []);
 
   useFocusEffect(useCallback(() => { void loadOrders(); }, [loadOrders]));
+  useEffect(() => {
+    const timer = setInterval(() => { void loadOrders(true); }, 15000);
+    return () => clearInterval(timer);
+  }, [loadOrders]);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -85,8 +100,29 @@ export default function OrdersScreen() {
             <Text style={styles.address}>● الوجهة: {order.dropoff_address}</Text>
             <View style={styles.bottomRow}>
               <Text style={styles.meta}>{Number(order.route_distance_km).toFixed(2)} كم</Text>
-              <Text style={styles.meta}>{order.payment_method === "instapay" ? "InstaPay" : "كاش"} · {order.payment_status === "paid" ? "تم الدفع" : "لم يُسدد بعد"}</Text>
+              <Text style={styles.meta}>{order.payment_method === "instapay" ? "InstaPay" : "كاش"} · {order.payment_status === "confirmed" ? "تم تأكيد الدفع" : "لم يُسدد بعد"}</Text>
             </View>
+            {captainDetails[order.id]?.available && captainDetails[order.id]?.captain ? (
+              <View style={styles.captainCard}>
+                <Text style={styles.captainHeading}>بيانات الكابتن</Text>
+                <Text style={styles.captainName}>{captainDetails[order.id].captain?.full_name || "كابتن فوريرا"}</Text>
+                <Text style={styles.captainMeta}>التقييم: {captainDetails[order.id].captain?.rating ? Number(captainDetails[order.id].captain?.rating).toFixed(1) : "جديد"} ★ · الرحلات: {captainDetails[order.id].captain?.trips_count ?? 0}</Text>
+                {captainDetails[order.id].captain?.phone ? (
+                  <Pressable style={styles.callButton} onPress={() => Linking.openURL("tel:" + captainDetails[order.id].captain?.phone)}>
+                    <Text style={styles.callText}>اتصال بالكابتن · {captainDetails[order.id].captain?.phone}</Text>
+                  </Pressable>
+                ) : null}
+                {order.payment_method === "instapay" && captainDetails[order.id].captain?.instapay_handle ? (
+                  <View style={styles.instaBox}>
+                    <Text style={styles.instaTitle}>بيانات InstaPay للكابتن</Text>
+                    <Text style={styles.instaHandle}>{captainDetails[order.id].captain?.instapay_handle}</Text>
+                  </View>
+                ) : null}
+                {captainDetails[order.id].location ? (
+                  <Text style={styles.locationText}>آخر موقع للكابتن: {Number(captainDetails[order.id].location?.latitude).toFixed(5)}, {Number(captainDetails[order.id].location?.longitude).toFixed(5)}</Text>
+                ) : null}
+              </View>
+            ) : null}
           </View>
         ))}
       </ScrollView>
@@ -111,6 +147,16 @@ const styles = StyleSheet.create({
   address: { color: NAVY, textAlign: "right", fontSize: 12, lineHeight: 22 },
   bottomRow: { flexDirection: "row-reverse", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "#EDF0F4", marginTop: 10, paddingTop: 10 },
   meta: { color: MUTED, fontSize: 11 },
+  captainCard: { backgroundColor: "#F4F6FA", borderRadius: 13, padding: 12, marginTop: 12 },
+  captainHeading: { color: NAVY, textAlign: "right", fontWeight: "900", fontSize: 12 },
+  captainName: { color: NAVY, textAlign: "right", fontWeight: "900", marginTop: 7 },
+  captainMeta: { color: MUTED, textAlign: "right", fontSize: 11, marginTop: 4 },
+  callButton: { backgroundColor: BLUE, borderRadius: 10, padding: 10, marginTop: 9 },
+  callText: { color: "#FFFFFF", textAlign: "center", fontWeight: "800", fontSize: 12 },
+  instaBox: { backgroundColor: "#FFFFFF", borderRadius: 10, padding: 10, marginTop: 9 },
+  instaTitle: { color: MUTED, textAlign: "right", fontSize: 10 },
+  instaHandle: { color: NAVY, textAlign: "right", fontSize: 13, fontWeight: "900", marginTop: 4 },
+  locationText: { color: BLUE, textAlign: "right", fontSize: 10, marginTop: 8 },
   empty: { alignItems: "center", backgroundColor: "#FFFFFF", borderRadius: 20, padding: 24, marginTop: 28 },
   emptyIcon: { color: BLUE, fontSize: 42 },
   emptyTitle: { color: NAVY, fontSize: 18, fontWeight: "900", marginTop: 10 },
