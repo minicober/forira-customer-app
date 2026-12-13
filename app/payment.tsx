@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { SafeAreaView, ScrollView, View, Text, Pressable, StyleSheet, Alert } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
+import { TextInput, ActivityIndicator } from "react-native";
+import { supabase } from "../src/lib/supabase";
 
 const NAVY = "#101C35";
 const BLUE = "#315A91";
@@ -10,22 +12,57 @@ const MUTED = "#778197";
 type Method = "cash" | "instapay";
 
 export default function PaymentScreen() {
-  const params = useLocalSearchParams<{ amount?: string; pickup?: string; destination?: string; distanceKm?: string; orderType?: string }>();
+  const params = useLocalSearchParams<{ quoteId?: string; amount?: string; pickup?: string; destination?: string; distanceKm?: string; orderType?: string }>();
   const amount = Number(params.amount ?? 20);
   const safeAmount = Number.isFinite(amount) && amount >= 20 ? amount : 20;
   const [method, setMethod] = useState<Method>("cash");
   const [customerNotified, setCustomerNotified] = useState(false);
+  const [packageDescription, setPackageDescription] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function continuePayment() {
-    if (method === "cash") {
-      Alert.alert("طريقة الدفع", "تم اختيار الدفع النقدي. يتم تسوية المبلغ مباشرة مع الكابتن.");
+  async function continuePayment() {
+    if (!params.quoteId) {
+      Alert.alert("عرض السعر غير صالح", "ارجع وحدد الرحلة واحسب السعر من جديد.");
       return;
     }
-    setCustomerNotified(true);
-    Alert.alert(
-      "الخطوة التالية",
-      "بعد قبول الكابتن للطلب، سيظهر لك حساب InstaPay الخاص به. حوّل المبلغ مباشرة إليه، ثم اضغط «تم التحويل» لإبلاغه. الكابتن هو من يؤكد استلام المبلغ."
-    );
+    if (params.orderType === "delivery" && !packageDescription.trim()) {
+      Alert.alert("وصف الطرد مطلوب", "اكتب وصفًا مختصرًا للطرد قبل تأكيد الطلب.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        Alert.alert("انتهت جلسة الدخول", "سجل دخولك مرة أخرى لإكمال الطلب.");
+        router.replace("/login");
+        return;
+      }
+      const { data, error } = await supabase.functions.invoke("create-order", {
+        body: {
+          quote_id: params.quoteId,
+          order_type: params.orderType === "delivery" ? "parcel" : "person",
+          payment_method: method,
+          ...(params.orderType === "delivery" ? { package_description: packageDescription.trim() } : {})
+        }
+      });
+      if (error || !data?.order?.id) {
+        const reason = data?.error || error?.message || "ORDER_CREATE_FAILED";
+        Alert.alert("تعذر إنشاء الطلب", reason === "QUOTE_EXPIRED_OR_NOT_FOUND"
+          ? "انتهت صلاحية السعر. ارجع واحسب السعر مرة أخرى."
+          : "لم يتم إنشاء الطلب. لم يتم خصم أي مبلغ؛ حاول مرة أخرى.");
+        return;
+      }
+      if (method === "instapay") {
+        Alert.alert("تم إرسال طلبك للكباتن", "بعد قبول كابتن للطلب ستظهر بيانات InstaPay الخاصة به. حوّل له مباشرة ثم اضغط «تم التحويل»، والكابتن يؤكد الاستلام بنفسه.");
+      } else {
+        Alert.alert("تم إنشاء الطلب", "طلبك الآن في انتظار قبول كابتن. الدفع النقدي يتم مباشرة معه.");
+      }
+      setCustomerNotified(true);
+    } catch {
+      Alert.alert("مشكلة اتصال", "تعذر إنشاء الطلب الآن. حاول مرة أخرى.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -48,6 +85,12 @@ export default function PaymentScreen() {
           <Text style={styles.amountLabel}>المبلغ المطلوب</Text>
           <Text style={styles.amount}>{safeAmount.toFixed(2)} جنيه</Text>
         </View>
+        {params.orderType === "delivery" ? (
+          <View style={styles.packageCard}>
+            <Text style={styles.packageLabel}>وصف الطرد</Text>
+            <TextInput value={packageDescription} onChangeText={setPackageDescription} placeholder="مثال: مستندات، ملابس، صندوق صغير..." placeholderTextColor="#929BAD" style={styles.packageInput} textAlign="right" multiline />
+          </View>
+        ) : null}
 
         <Pressable onPress={() => { setMethod("cash"); setCustomerNotified(false); }} style={[styles.method, method === "cash" && styles.selected]}>
           <View style={styles.methodTop}>
@@ -111,7 +154,7 @@ const styles = StyleSheet.create({
   radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: BLUE },
   methodTitle: { color: NAVY, textAlign: "right", fontSize: 16, fontWeight: "800", marginTop: 10 },
   methodDesc: { color: MUTED, textAlign: "right", fontSize: 12, lineHeight: 19, marginTop: 5 },
-  infoCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 17, marginTop: 5, borderWidth: 1, borderColor: "#E5E9F0" },
+  packageCard: { backgroundColor: "#FFFFFF", borderRadius: 16, padding: 15, marginBottom: 14, borderWidth: 1, borderColor: "#E5E9F0" },\n  packageLabel: { color: NAVY, textAlign: "right", fontSize: 13, fontWeight: "800" },\n  packageInput: { color: NAVY, minHeight: 52, textAlignVertical: "top", paddingTop: 10 },\n  infoCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 17, marginTop: 5, borderWidth: 1, borderColor: "#E5E9F0" },
   infoTitle: { color: NAVY, fontSize: 15, fontWeight: "800", textAlign: "right", marginBottom: 9 },
   infoText: { color: MUTED, fontSize: 12, lineHeight: 21, textAlign: "right", marginTop: 5 },
   notice: { color: BLUE, fontSize: 11, lineHeight: 18, textAlign: "right", marginTop: 12, fontWeight: "700" },
