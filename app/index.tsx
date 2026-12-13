@@ -2,6 +2,7 @@ import { useState } from "react";
 import { router } from "expo-router";
 import { calculateForiraFare } from "../src/lib/pricing";
 import {
+  Alert,
   SafeAreaView,
   ScrollView,
   View,
