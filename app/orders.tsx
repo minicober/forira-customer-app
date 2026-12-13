@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Linking } from "react-native";
+import MapView, { Marker } from "react-native-maps";
 import { router, useFocusEffect } from "expo-router";
 import { ActivityIndicator, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View, Alert } from "react-native";
 import { supabase } from "../src/lib/supabase";
@@ -13,6 +14,10 @@ type Order = {
   order_type: "parcel" | "person";
   pickup_address: string;
   dropoff_address: string;
+  pickup_lat: number;
+  pickup_lng: number;
+  dropoff_lat: number;
+  dropoff_lng: number;
   route_distance_km: number;
   fare_egp: number;
   payment_method: "cash" | "instapay";
@@ -47,7 +52,7 @@ export default function OrdersScreen() {
       if (authError) throw authError;
       if (!auth.user) { router.replace("/login"); return; }
       const { data, error } = await supabase.from("delivery_orders")
-        .select("id,order_type,pickup_address,dropoff_address,route_distance_km,fare_egp,payment_method,payment_status,status,created_at")
+        .select("id,order_type,pickup_address,pickup_lat,pickup_lng,dropoff_address,dropoff_lat,dropoff_lng,route_distance_km,fare_egp,payment_method,payment_status,status,created_at")
         .eq("customer_id", auth.user.id)
         .order("created_at", { ascending: false })
         .limit(50);
@@ -142,7 +147,24 @@ export default function OrdersScreen() {
                   </View>
                 ) : null}
                 {captainDetails[order.id].location ? (
-                  <Text style={styles.locationText}>آخر موقع للكابتن: {Number(captainDetails[order.id].location?.latitude).toFixed(5)}, {Number(captainDetails[order.id].location?.longitude).toFixed(5)}</Text>
+                  <>
+                    <View style={styles.trackingMap}>
+                      <MapView
+                        style={StyleSheet.absoluteFill}
+                        initialRegion={{
+                          latitude: (order.pickup_lat + order.dropoff_lat + captainDetails[order.id].location!.latitude) / 3,
+                          longitude: (order.pickup_lng + order.dropoff_lng + captainDetails[order.id].location!.longitude) / 3,
+                          latitudeDelta: Math.max(0.025, Math.abs(order.pickup_lat - order.dropoff_lat) * 1.8),
+                          longitudeDelta: Math.max(0.025, Math.abs(order.pickup_lng - order.dropoff_lng) * 1.8)
+                        }}
+                      >
+                        <Marker coordinate={{ latitude: order.pickup_lat, longitude: order.pickup_lng }} title="الاستلام" pinColor={BLUE} />
+                        <Marker coordinate={{ latitude: order.dropoff_lat, longitude: order.dropoff_lng }} title="الوجهة" pinColor="#C9A96E" />
+                        <Marker coordinate={{ latitude: captainDetails[order.id].location!.latitude, longitude: captainDetails[order.id].location!.longitude }} title="موقع الكابتن" />
+                      </MapView>
+                    </View>
+                    <Text style={styles.locationText}>آخر تحديث لموقع الكابتن: {new Date(captainDetails[order.id].location!.updated_at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</Text>
+                  </>
                 ) : null}
               </View>
             ) : null}
@@ -181,6 +203,7 @@ const styles = StyleSheet.create({
   instaBox: { backgroundColor: "#FFFFFF", borderRadius: 10, padding: 10, marginTop: 9 },
   instaTitle: { color: MUTED, textAlign: "right", fontSize: 10 },
   instaHandle: { color: NAVY, textAlign: "right", fontSize: 13, fontWeight: "900", marginTop: 4 },
+  trackingMap: { height: 165, borderRadius: 12, overflow: "hidden", marginTop: 10, backgroundColor: "#E5EAF1" },
   locationText: { color: BLUE, textAlign: "right", fontSize: 10, marginTop: 8 },
   empty: { alignItems: "center", backgroundColor: "#FFFFFF", borderRadius: 20, padding: 24, marginTop: 28 },
   emptyIcon: { color: BLUE, fontSize: 42 },
