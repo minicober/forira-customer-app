@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { SafeAreaView, ScrollView, View, Text, Pressable, StyleSheet, Alert, TextInput, ActivityIndicator } from "react-native";
+import { SafeAreaView, ScrollView, View, Text, Pressable, StyleSheet, Alert, TextInput, ActivityIndicator, Image } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { supabase } from "../src/lib/supabase";
 import MapView, { Marker, Polyline, Region } from "react-native-maps";
 import { decodePolyline } from "../src/lib/polyline";
+import * as ImagePicker from "expo-image-picker";
+import { decode } from "base64-arraybuffer";
 
 const NAVY = "#101C35";
 const BLUE = "#315A91";
@@ -26,7 +28,39 @@ export default function PaymentScreen() {
   const [method, setMethod] = useState<Method>("cash");
   const [customerNotified, setCustomerNotified] = useState(false);
   const [packageDescription, setPackageDescription] = useState("");
+  const [packagePhoto, setPackagePhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  async function choosePackagePhoto(source: "camera" | "library") {
+    const permission = source === "camera"
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert("الإذن مطلوب", source === "camera"
+        ? "اسمح لفوريرا باستخدام الكاميرا لتصوير الطرد."
+        : "اسمح لفوريرا بالوصول إلى الصور لاختيار صورة الطرد.");
+      return;
+    }
+    const result = source === "camera"
+      ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [4, 3], quality: 0.72, base64: true })
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [4, 3], quality: 0.72, base64: true });
+    if (result.canceled || !result.assets[0]) return;
+    const asset = result.assets[0];
+    const mime = asset.mimeType || "image/jpeg";
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
+      Alert.alert("صيغة غير مدعومة", "استخدم صورة JPG أو PNG أو WEBP.");
+      return;
+    }
+    if (asset.fileSize && asset.fileSize > 5 * 1024 * 1024) {
+      Alert.alert("الصورة كبيرة", "حجم الصورة يجب ألا يتجاوز 5 ميجابايت. جرّب صورة أصغر.");
+      return;
+    }
+    if (!asset.base64) {
+      Alert.alert("تعذر قراءة الصورة", "حاول تصوير الطرد أو اختياره مرة أخرى.");
+      return;
+    }
+    setPackagePhoto(asset);
+  }
 
   async function continuePayment() {
     if (!params.quoteId) {
@@ -45,11 +79,31 @@ export default function PaymentScreen() {
         router.replace("/login");
         return;
       }
+      let packagePhotoPath: string | null = null;
+      if (params.orderType === "delivery" && packagePhoto) {
+        const mime = packagePhoto.mimeType || "image/jpeg";
+        const extension = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+        packagePhotoPath = `${params.quoteId}/${sessionData.session.user.id}/package.${extension}`;
+        const { error: uploadError } = await supabase.storage
+          .from("forira-parcel-photos")
+          .upload(packagePhotoPath, decode(packagePhoto.base64!), {
+            contentType: mime,
+            cacheControl: "3600",
+            upsert: false
+          });
+        if (uploadError) {
+          packagePhotoPath = null;
+          Alert.alert("تعذر رفع صورة الطرد", "لم يتم إنشاء الطلب. تأكد من اتصال الإنترنت وحاول مرة أخرى.");
+          return;
+        }
+      }
+
       const { data, error } = await supabase.functions.invoke("create-order", {
         body: {
           quote_id: params.quoteId,
           order_type: params.orderType === "delivery" ? "parcel" : "person",
           payment_method: method,
+          package_photo_path: packagePhotoPath,
           ...(params.orderType === "delivery" ? { package_description: packageDescription.trim() } : {})
         }
       });
@@ -108,6 +162,23 @@ export default function PaymentScreen() {
           <View style={styles.packageCard}>
             <Text style={styles.packageLabel}>وصف الطرد</Text>
             <TextInput value={packageDescription} onChangeText={setPackageDescription} placeholder="مثال: مستندات، ملابس، صندوق صغير..." placeholderTextColor="#929BAD" style={styles.packageInput} textAlign="right" multiline />
+            <Text style={styles.photoHint}>صورة الطرد (اختياري)</Text>
+            <View style={styles.photoActions}>
+              <Pressable style={styles.photoButton} onPress={() => void choosePackagePhoto("camera")}>
+                <Text style={styles.photoButtonText}>تصوير الطرد</Text>
+              </Pressable>
+              <Pressable style={styles.photoButtonSecondary} onPress={() => void choosePackagePhoto("library")}>
+                <Text style={styles.photoButtonSecondaryText}>اختيار من الصور</Text>
+              </Pressable>
+            </View>
+            {packagePhoto ? (
+              <View style={styles.photoPreviewWrap}>
+                <Image source={{ uri: packagePhoto.uri }} style={styles.photoPreview} />
+                <Pressable onPress={() => setPackagePhoto(null)} style={styles.removePhoto}>
+                  <Text style={styles.removePhotoText}>إزالة الصورة</Text>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -177,6 +248,16 @@ const styles = StyleSheet.create({
   packageCard: { backgroundColor: "#FFFFFF", borderRadius: 16, padding: 15, marginBottom: 14, borderWidth: 1, borderColor: "#E5E9F0" },
   packageLabel: { color: NAVY, textAlign: "right", fontSize: 13, fontWeight: "800" },
   packageInput: { color: NAVY, minHeight: 52, textAlignVertical: "top", paddingTop: 10 },
+  photoHint: { color: NAVY, textAlign: "right", fontSize: 12, fontWeight: "800", marginTop: 10 },
+  photoActions: { flexDirection: "row-reverse", gap: 8, marginTop: 9 },
+  photoButton: { flex: 1, backgroundColor: BLUE, borderRadius: 10, paddingVertical: 11, alignItems: "center" },
+  photoButtonText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
+  photoButtonSecondary: { flex: 1, backgroundColor: "#EEF1F6", borderRadius: 10, paddingVertical: 11, alignItems: "center" },
+  photoButtonSecondaryText: { color: NAVY, fontSize: 12, fontWeight: "800" },
+  photoPreviewWrap: { alignItems: "flex-end", marginTop: 12 },
+  photoPreview: { width: 150, height: 110, borderRadius: 12, backgroundColor: "#E5EAF1" },
+  removePhoto: { paddingVertical: 7 },
+  removePhotoText: { color: "#A33F46", fontWeight: "800", fontSize: 11 },
   infoCard: { backgroundColor: "#FFFFFF", borderRadius: 18, padding: 17, marginTop: 5, borderWidth: 1, borderColor: "#E5E9F0" },
   infoTitle: { color: NAVY, fontSize: 15, fontWeight: "800", textAlign: "right", marginBottom: 9 },
   infoText: { color: MUTED, fontSize: 12, lineHeight: 21, textAlign: "right", marginTop: 5 },
