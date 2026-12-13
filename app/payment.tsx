@@ -133,7 +133,7 @@ export default function PaymentScreen() {
         <Pressable onPress={continuePayment} style={styles.confirm}>
           <Text style={styles.confirmText}>{method === "instapay" ? "متابعة إلى التحويل" : "تأكيد طريقة الدفع"}</Text>
         </Pressable>
-        {customerNotified ? <Text style={styles.success}>تم توضيح خطوات التحويل. تأكيد الاستلام النهائي يكون من الكابتن.</Text> : null}
+        {customerNotified ? <Text style={styles.success}>تم إنشاء الطلب وإرساله للكباتن. يمكنك متابعة حالته من سجل الطلبات.</Text> : null}
         <Text style={styles.footnote}>فوريرا لا تخصم المبلغ ولا تؤكد التحويل تلقائيًا؛ تأكيد استلام InstaPay يتم يدويًا من الكابتن.</Text>
       </ScrollView>
     </SafeAreaView>
