@@ -42,17 +42,17 @@ jobs:
           EXPO_PUBLIC_CARTO_BASEMAP_KEY: ${{ secrets.EXPO_PUBLIC_CARTO_BASEMAP_KEY }}
         run: npx expo prebuild --platform android --clean --non-interactive
 
-      - name: Build debug APK
+      - name: Build standalone release APK
         env:
           EXPO_PUBLIC_CARTO_BASEMAP_KEY: ${{ secrets.EXPO_PUBLIC_CARTO_BASEMAP_KEY }}
         run: |
           cd android
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon assembleRelease
 
-      - name: Upload APK
+      - name: Upload standalone APK
         uses: actions/upload-artifact@v4
         with:
-          name: forira-customer-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: forira-customer-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
