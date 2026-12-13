@@ -201,6 +201,7 @@ export default function HomeScreen() {
                   quoteId: data.quote.id,
                   amount: String(data.quote.total_fare_egp),
                   distanceKm: String(data.quote.route_distance_km),
+                  routePolyline: data.quote.route_polyline,
                   pickup: pickup.trim(),
                   destination: destination.trim(),
                   orderType
