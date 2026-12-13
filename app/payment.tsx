@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { SafeAreaView, ScrollView, View, Text, Pressable, StyleSheet, Alert } from "react-native";
+import { SafeAreaView, ScrollView, View, Text, Pressable, StyleSheet, Alert, TextInput, ActivityIndicator } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
-import { TextInput, ActivityIndicator } from "react-native";
 import { supabase } from "../src/lib/supabase";
 import MapView, { Marker, Polyline, Region } from "react-native-maps";
 import { decodePolyline } from "../src/lib/polyline";
@@ -130,8 +129,8 @@ export default function PaymentScreen() {
           </View>
         ) : null}
 
-        <Pressable onPress={continuePayment} style={styles.confirm}>
-          <Text style={styles.confirmText}>{method === "instapay" ? "متابعة إلى التحويل" : "تأكيد طريقة الدفع"}</Text>
+        <Pressable onPress={continuePayment} disabled={submitting || customerNotified} style={[styles.confirm, (submitting || customerNotified) && { opacity: 0.65 }]}>
+          {submitting ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.confirmText}>إنشاء الطلب</Text>}
         </Pressable>
         {customerNotified ? <Text style={styles.success}>تم إنشاء الطلب وإرساله للكباتن. يمكنك متابعة حالته من سجل الطلبات.</Text> : null}
         <Text style={styles.footnote}>فوريرا لا تخصم المبلغ ولا تؤكد التحويل تلقائيًا؛ تأكيد استلام InstaPay يتم يدويًا من الكابتن.</Text>
