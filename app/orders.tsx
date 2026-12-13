@@ -24,6 +24,7 @@ type Order = {
   fare_egp: number;
   payment_method: "cash" | "instapay";
   payment_status: string;
+  package_photo_path: string | null;
   status: string;
   created_at: string;
 };
@@ -56,7 +57,7 @@ export default function OrdersScreen() {
       if (authError) throw authError;
       if (!auth.user) { router.replace("/login"); return; }
       const { data, error } = await supabase.from("delivery_orders")
-        .select("id,captain_id,order_type,pickup_address,pickup_lat,pickup_lng,dropoff_address,dropoff_lat,dropoff_lng,route_distance_km,fare_egp,payment_method,payment_status,status,created_at")
+        .select("id,captain_id,order_type,pickup_address,pickup_lat,pickup_lng,dropoff_address,dropoff_lat,dropoff_lng,route_distance_km,fare_egp,payment_method,payment_status,package_photo_path,status,created_at")
         .eq("customer_id", auth.user.id)
         .order("created_at", { ascending: false })
         .limit(50);
@@ -162,6 +163,7 @@ export default function OrdersScreen() {
             </View>
             <Text style={styles.address}>● الاستلام: {order.pickup_address}</Text>
             <Text style={styles.address}>● الوجهة: {order.dropoff_address}</Text>
+            {order.package_photo_path ? <Text style={styles.photoAttached}>صورة الطرد مرفقة بالكابتن</Text> : null}
             <View style={styles.bottomRow}>
               <Text style={styles.meta}>{Number(order.route_distance_km).toFixed(2)} كم</Text>
               <Text style={styles.meta}>{order.payment_method === "instapay" ? "InstaPay" : "كاش"} · {order.payment_status === "confirmed" ? "تم تأكيد الدفع" : order.payment_status === "customer_reported_sent" ? "تم الإبلاغ عن التحويل" : order.payment_status === "rejected" ? "التحويل لم يتم تأكيده" : "لم يُسدد بعد"}</Text>
@@ -279,6 +281,7 @@ const styles = StyleSheet.create({
   status: { color: BLUE, fontSize: 12, fontWeight: "800" },
   date: { color: MUTED, fontSize: 10 },
   address: { color: NAVY, textAlign: "right", fontSize: 12, lineHeight: 22 },
+  photoAttached: { color: BLUE, textAlign: "right", fontSize: 11, fontWeight: "800", marginTop: 5 },
   bottomRow: { flexDirection: "row-reverse", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "#EDF0F4", marginTop: 10, paddingTop: 10 },
   meta: { color: MUTED, fontSize: 11 },
   cancelButton: { alignSelf: "flex-end", borderWidth: 1, borderColor: "#B44B52", borderRadius: 10, paddingHorizontal: 15, paddingVertical: 8, marginTop: 10 },
