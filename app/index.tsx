@@ -147,12 +147,12 @@ export default function HomeScreen() {
           </View>
           <View style={styles.fieldRow}>
             <Text style={styles.fieldDot}>●</Text>
-            <TextInput value={pickup} onChangeText={setPickup} placeholder="مكان الاستلام (اختاره من الخريطة)" placeholderTextColor="#929BAD" style={styles.field} textAlign="right" />
+            <TextInput value={pickup} onChangeText={(value) => { setPickup(value); setPickupPoint(null); }} placeholder="مكان الاستلام (اختاره من الخريطة)" placeholderTextColor="#929BAD" style={styles.field} textAlign="right" />
           </View>
           <View style={styles.fieldDivider} />
           <View style={styles.fieldRow}>
             <Text style={styles.fieldDestination}>●</Text>
-            <TextInput value={destination} onChangeText={setDestination} placeholder="الوجهة (اختارها من الخريطة)" placeholderTextColor="#929BAD" style={styles.field} textAlign="right" />
+            <TextInput value={destination} onChangeText={(value) => { setDestination(value); setDestinationPoint(null); }} placeholder="الوجهة (اختارها من الخريطة)" placeholderTextColor="#929BAD" style={styles.field} textAlign="right" />
           </View>
           {resolvingAddress ? <Text style={styles.resolving}>جاري تحديد اسم المكان...</Text> : null}
           <View style={styles.farePreview}>
