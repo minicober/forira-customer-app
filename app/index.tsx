@@ -18,13 +18,6 @@ const NAVY = "#101C35";
 const BLUE = "#315A91";
 const GOLD = "#C9A96E";
 const MUTED = "#778197";
-const ALEXANDRIA: Region = {
-  latitude: 31.2001,
-  longitude: 29.9187,
-  latitudeDelta: 0.075,
-  longitudeDelta: 0.075,
-};
-
 type Point = { latitude: number; longitude: number };
 
 function addressFromParts(parts: Location.LocationGeocodedAddress[]) {
