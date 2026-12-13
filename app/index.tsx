@@ -2,7 +2,7 @@ import { useState } from "react";
 import { router } from "expo-router";
 import * as Location from "expo-location";
 import { supabase } from "../src/lib/supabase";
-import MapView, { Marker, MapPressEvent, Region } from "react-native-maps";
+import MapView, { Marker, MapPressEvent, Region, UrlTile } from "react-native-maps";
 import {
   Alert,
   SafeAreaView,
@@ -102,6 +102,7 @@ export default function HomeScreen() {
           <MapView
             style={StyleSheet.absoluteFill}
             initialRegion={ALEXANDRIA}
+            mapType="none"
             region={region}
             onRegionChangeComplete={setRegion}
             onPress={onMapPress}
@@ -110,9 +111,15 @@ export default function HomeScreen() {
             toolbarEnabled={false}
             loadingEnabled
           >
+            <UrlTile
+              urlTemplate={`https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png${process.env.EXPO_PUBLIC_CARTO_BASEMAP_KEY ? `?key=${process.env.EXPO_PUBLIC_CARTO_BASEMAP_KEY}` : ""}`}
+              maximumZ={20}
+              flipY={false}
+            />
             {pickupPoint ? <Marker coordinate={pickupPoint} title="مكان الاستلام" pinColor={BLUE} /> : null}
             {destinationPoint ? <Marker coordinate={destinationPoint} title="الوجهة" pinColor={GOLD} /> : null}
           </MapView>
+          <View style={styles.mapAttribution}><Text style={styles.mapAttributionText}>© OpenStreetMap contributors · © CARTO</Text></View>
           <View style={styles.mapHint}>
             <Text style={styles.mapHintText}>اضغط على الخريطة لتحديد {selecting === "pickup" ? "مكان الاستلام" : "الوجهة"}</Text>
           </View>
@@ -238,6 +245,8 @@ const styles = StyleSheet.create({
   avatar: { width: 46, height: 46, borderRadius: 16, backgroundColor: NAVY, alignItems: "center", justifyContent: "center" },
   avatarText: { color: "#FFFFFF", fontSize: 22, fontWeight: "800" },
   mapPanel: { height: 285, backgroundColor: "#E5EAF1", borderRadius: 24, overflow: "hidden", marginBottom: 24 },
+  mapAttribution: { position: "absolute", bottom: 5, left: 8, backgroundColor: "rgba(255,255,255,0.88)", paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 },
+  mapAttributionText: { color: "#344054", fontSize: 8, fontWeight: "600" },
   mapHint: { position: "absolute", top: 12, left: 12, right: 58, backgroundColor: "#FFFFFF", borderRadius: 12, padding: 10, elevation: 3 },
   mapHintText: { color: NAVY, fontSize: 11, fontWeight: "800", textAlign: "center" },
   locateButton: { position: "absolute", right: 12, bottom: 14, width: 44, height: 44, borderRadius: 14, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 4 },
