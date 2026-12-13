@@ -47,6 +47,7 @@ export default function OrdersScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [captainDetails, setCaptainDetails] = useState<Record<string, CaptainDetails>>({});
+  const [packagePhotoUrls, setPackagePhotoUrls] = useState<Record<string, string>>({});
   const [ratedOrderIds, setRatedOrderIds] = useState<string[]>([]);
   const [ratingBusy, setRatingBusy] = useState<string | null>(null);
 
@@ -64,6 +65,14 @@ export default function OrdersScreen() {
       if (error) throw error;
       const nextOrders = (data ?? []) as Order[];
       setOrders(nextOrders);
+      const photoOrders = nextOrders.filter(order => Boolean(order.package_photo_path));
+      const photoResults = await Promise.all(photoOrders.map(async order => {
+        const { data: signed, error: signedError } = await supabase.storage
+          .from("forira-parcel-photos")
+          .createSignedUrl(order.package_photo_path!, 60 * 60);
+        return [order.id, signedError ? null : signed?.signedUrl ?? null] as const;
+      }));
+      setPackagePhotoUrls(Object.fromEntries(photoResults.filter((entry): entry is readonly [string, string] => Boolean(entry[1]))));
       const completedIds = nextOrders.filter(o => o.status === "completed").map(o => o.id);
       if (completedIds.length) {
         const { data: ratings } = await supabase.from("captain_ratings").select("order_id").in("order_id", completedIds);
@@ -163,7 +172,16 @@ export default function OrdersScreen() {
             </View>
             <Text style={styles.address}>● الاستلام: {order.pickup_address}</Text>
             <Text style={styles.address}>● الوجهة: {order.dropoff_address}</Text>
-            {order.package_photo_path ? <Text style={styles.photoAttached}>صورة الطرد مرفقة بالكابتن</Text> : null}
+            {order.package_photo_path ? (
+              <View style={styles.photoAttachedBox}>
+                <Text style={styles.photoAttached}>صورة الطرد المرفقة</Text>
+                {packagePhotoUrls[order.id] ? (
+                  <Image source={{ uri: packagePhotoUrls[order.id] }} style={styles.packagePhotoPreview} resizeMode="cover" />
+                ) : (
+                  <Text style={styles.photoUnavailable}>الصورة محفوظة بشكل خاص، وتعذر تحميل المعاينة الآن.</Text>
+                )}
+              </View>
+            ) : null}
             <View style={styles.bottomRow}>
               <Text style={styles.meta}>{Number(order.route_distance_km).toFixed(2)} كم</Text>
               <Text style={styles.meta}>{order.payment_method === "instapay" ? "InstaPay" : "كاش"} · {order.payment_status === "confirmed" ? "تم تأكيد الدفع" : order.payment_status === "customer_reported_sent" ? "تم الإبلاغ عن التحويل" : order.payment_status === "rejected" ? "التحويل لم يتم تأكيده" : "لم يُسدد بعد"}</Text>
@@ -282,6 +300,9 @@ const styles = StyleSheet.create({
   date: { color: MUTED, fontSize: 10 },
   address: { color: NAVY, textAlign: "right", fontSize: 12, lineHeight: 22 },
   photoAttached: { color: BLUE, textAlign: "right", fontSize: 11, fontWeight: "800", marginTop: 5 },
+  photoAttachedBox: { alignItems: "flex-end", marginTop: 7 },
+  packagePhotoPreview: { width: 142, height: 104, borderRadius: 11, marginTop: 7, backgroundColor: "#E5EAF1" },
+  photoUnavailable: { color: MUTED, textAlign: "right", fontSize: 10, marginTop: 6 },
   bottomRow: { flexDirection: "row-reverse", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "#EDF0F4", marginTop: 10, paddingTop: 10 },
   meta: { color: MUTED, fontSize: 11 },
   cancelButton: { alignSelf: "flex-end", borderWidth: 1, borderColor: "#B44B52", borderRadius: 10, paddingHorizontal: 15, paddingVertical: 8, marginTop: 10 },
