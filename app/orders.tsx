@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Linking } from "react-native";
+import { Linking, Image } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
 import { decodePolyline } from "../src/lib/polyline";
 import { router, useFocusEffect } from "expo-router";
@@ -192,8 +192,15 @@ export default function OrdersScreen() {
             {captainDetails[order.id]?.available && captainDetails[order.id]?.captain ? (
               <View style={styles.captainCard}>
                 <Text style={styles.captainHeading}>بيانات الكابتن</Text>
-                <Text style={styles.captainName}>{captainDetails[order.id].captain?.full_name || "كابتن فوريرا"}</Text>
-                <Text style={styles.captainMeta}>التقييم: {captainDetails[order.id].captain?.rating ? Number(captainDetails[order.id].captain?.rating).toFixed(1) : "جديد"} ★ · الرحلات: {captainDetails[order.id].captain?.trips_count ?? 0}</Text>
+                <View style={styles.captainIdentity}>
+                  {captainDetails[order.id].captain?.avatar_path ? (
+                    <Image source={{ uri: supabase.storage.from("forira-avatars").getPublicUrl(captainDetails[order.id].captain!.avatar_path!).data.publicUrl }} style={styles.captainAvatar} />
+                  ) : <View style={styles.captainAvatarFallback}><Text style={styles.captainAvatarLetter}>ف</Text></View>}
+                  <View style={styles.captainIdentityText}>
+                    <Text style={styles.captainName}>{captainDetails[order.id].captain?.full_name || "كابتن فوريرا"}</Text>
+                    <Text style={styles.captainMeta}>التقييم: {captainDetails[order.id].captain?.rating ? Number(captainDetails[order.id].captain?.rating).toFixed(1) : "جديد"} ★ · الرحلات: {captainDetails[order.id].captain?.trips_count ?? 0}</Text>
+                  </View>
+                </View>
                 {captainDetails[order.id].captain?.phone ? (
                   <Pressable style={styles.callButton} onPress={() => Linking.openURL("tel:" + captainDetails[order.id].captain?.phone)}>
                     <Text style={styles.callText}>اتصال بالكابتن · {captainDetails[order.id].captain?.phone}</Text>
@@ -274,6 +281,11 @@ const styles = StyleSheet.create({
   ratedText: { color: "#28734B", textAlign: "right", fontWeight: "800", fontSize: 12 },
   captainCard: { backgroundColor: "#F4F6FA", borderRadius: 13, padding: 12, marginTop: 12 },
   captainHeading: { color: NAVY, textAlign: "right", fontWeight: "900", fontSize: 12 },
+  captainIdentity: { flexDirection: "row-reverse", alignItems: "center", gap: 10, marginTop: 9 },
+  captainIdentityText: { flex: 1 },
+  captainAvatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: "#E5E9F0" },
+  captainAvatarFallback: { width: 54, height: 54, borderRadius: 27, backgroundColor: "#DCE4EF", alignItems: "center", justifyContent: "center" },
+  captainAvatarLetter: { color: BLUE, fontSize: 22, fontWeight: "900" },
   captainName: { color: NAVY, textAlign: "right", fontWeight: "900", marginTop: 7 },
   captainMeta: { color: MUTED, textAlign: "right", fontSize: 11, marginTop: 4 },
   callButton: { backgroundColor: BLUE, borderRadius: 10, padding: 10, marginTop: 9 },
