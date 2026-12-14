@@ -14,10 +14,10 @@ function cleanPhone(value: string) {
   return value
     .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
     .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
-    .replace(/[\\s()\\-]/g, "");
+    .replace(/[\s()\-]/g, "");
 }
 function isEgyptianPhone(value: string) {
-  return /^(?:(?:\\+?20)|0020|0)?1[0125]\\d{8}$/.test(cleanPhone(value));
+  return /^(?:(?:\+?20)|0020|0)?1[0125]\d{8}$/.test(cleanPhone(value));
 }
 function normalizeEgyptianPhone(value: string) {
   let digits = cleanPhone(value);
