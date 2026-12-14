@@ -31,11 +31,11 @@ export default function ProfileScreen() {
         .select("full_name, phone, avatar_path")
         .eq("id", auth.user.id).maybeSingle();
       if (error) throw error;
-      const next: ProfileData = data ?? {
-        full_name: auth.user.user_metadata?.full_name ?? "",
-        phone: auth.user.phone ?? null,
+      const next: ProfileData = {
+        full_name: data?.full_name ?? auth.user.user_metadata?.full_name ?? "",
+        phone: data?.phone ?? auth.user.phone ?? null,
         email: auth.user.email ?? null,
-        avatar_path: null
+        avatar_path: data?.avatar_path ?? null
       };
       setProfile(next);
       setName(next.full_name ?? "");
