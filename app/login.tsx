@@ -125,7 +125,7 @@ export default function LoginScreen() {
         <Text style={styles.title}>{mode === "login" ? "أهلاً بعودتك" : "أنشئ حسابك"}</Text>
         <Text style={styles.subtitle}>سجّل بالبريد الإلكتروني أو رقم الموبايل المصري</Text>
 
-        {<>
+        <>
           <View style={styles.tabs}>
             <Pressable onPress={() => setMode("login")} style={[styles.tab, mode === "login" && styles.activeTab]}><Text style={[styles.tabText, mode === "login" && styles.activeTabText]}>تسجيل الدخول</Text></Pressable>
             <Pressable onPress={() => setMode("signup")} style={[styles.tab, mode === "signup" && styles.activeTab]}><Text style={[styles.tabText, mode === "signup" && styles.activeTabText]}>حساب جديد</Text></Pressable>
@@ -144,7 +144,7 @@ export default function LoginScreen() {
             </Pressable>
             <Text style={styles.hint}>الدخول بالإيميل أو رقم الموبايل المصري متاح بكلمة المرور. لا نحتاج رسائل SMS لحسابات الهاتف.</Text>
           </View>
-        </>}
+        </>
         <Text style={styles.footer}>FORIRA · مشوارك أسهل</Text>
       </ScrollView>
     </SafeAreaView>
