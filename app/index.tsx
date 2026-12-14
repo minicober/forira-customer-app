@@ -59,6 +59,7 @@ export default function HomeScreen() {
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [locationMessage, setLocationMessage] = useState("جاري تحديد موقعك تلقائيًا...");
+  const [currentPoint, setCurrentPoint] = useState<Point | null>(null);
   const mapRef = useRef<WebView>(null);
 
   useFocusEffect(useCallback(() => {
@@ -88,7 +89,8 @@ export default function HomeScreen() {
           return;
         }
         const last = await Location.getLastKnownPositionAsync();
-        const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        let current: Location.LocationObject | null = null;
+        try { current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: true }); } catch { current = null; }
         if (!active) return;
         const coords = current?.coords ?? last?.coords;
         if (!coords) {
@@ -96,6 +98,7 @@ export default function HomeScreen() {
           return;
         }
         const point = { latitude: coords.latitude, longitude: coords.longitude };
+        setCurrentPoint(point);
         if (!pickupPoint && !pickup.trim()) {
           setPickupPoint(point);
           try {
@@ -148,8 +151,9 @@ export default function HomeScreen() {
         Alert.alert("إذن الموقع مطلوب", "اسمح لفوريرا بالوصول إلى موقعك أثناء استخدام التطبيق.");
         return;
       }
-      const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: true });
       const point = { latitude: current.coords.latitude, longitude: current.coords.longitude };
+      setCurrentPoint(point);
       mapRef.current?.postMessage(JSON.stringify({ type: "center", kind: selecting, ...point }));
       await setPointFromMap(point);
     } catch {
@@ -186,6 +190,7 @@ export default function HomeScreen() {
                 if (message.type === "map_ready") {
                   if (pickupPoint) mapRef.current?.postMessage(JSON.stringify({ type: "pin", kind: "pickup", ...pickupPoint }));
                   if (destinationPoint) mapRef.current?.postMessage(JSON.stringify({ type: "pin", kind: "destination", ...destinationPoint }));
+                  if (currentPoint) mapRef.current?.postMessage(JSON.stringify({ type: "center", kind: "current", ...currentPoint }));
                 }
                 if (message.type === "map_error") setLocationMessage("الخريطة لم تفتح. تحقق من الإنترنت.");
                 if (message.type === "point" && Number.isFinite(message.latitude) && Number.isFinite(message.longitude)) {
