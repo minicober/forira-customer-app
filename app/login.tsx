@@ -140,10 +140,18 @@ export default function LoginScreen() {
               <Text style={styles.label}>الاسم بالكامل</Text>
               <TextInput value={fullName} onChangeText={setFullName} placeholder="اكتب اسمك" placeholderTextColor="#929BAD" style={styles.input} textAlign="right" />
             </> : null}
-            <Text style={styles.label}>طريقة {mode === "login" ? "تسجيل الدخول" : "إنشاء الحساب"}</Text>
+            <Text style={styles.methodHeading}>اختار طريقة {mode === "login" ? "الدخول" : "إنشاء الحساب"}</Text>
             <View style={styles.methodTabs}>
-              <Pressable onPress={() => { setLoginMethod("email"); setIdentifier(""); }} style={[styles.methodTab, loginMethod === "email" && styles.methodTabActive]}><Text style={[styles.methodTabText, loginMethod === "email" && styles.methodTabTextActive]}>بالبريد الإلكتروني</Text></Pressable>
-              <Pressable onPress={() => { setLoginMethod("phone"); setIdentifier(""); }} style={[styles.methodTab, loginMethod === "phone" && styles.methodTabActive]}><Text style={[styles.methodTabText, loginMethod === "phone" && styles.methodTabTextActive]}>برقم الموبايل</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: loginMethod === "email" }} onPress={() => { setLoginMethod("email"); setIdentifier(""); }} style={[styles.methodTab, loginMethod === "email" && styles.methodTabActive]}>
+                <Text style={[styles.methodIcon, loginMethod === "email" && styles.methodTabTextActive]}>✉</Text>
+                <Text style={[styles.methodTabText, loginMethod === "email" && styles.methodTabTextActive]}>البريد الإلكتروني</Text>
+                <Text style={[styles.methodSubText, loginMethod === "email" && styles.methodTabTextActive]}>Email</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: loginMethod === "phone" }} onPress={() => { setLoginMethod("phone"); setIdentifier(""); }} style={[styles.methodTab, loginMethod === "phone" && styles.methodTabActive]}>
+                <Text style={[styles.methodIcon, loginMethod === "phone" && styles.methodTabTextActive]}>☎</Text>
+                <Text style={[styles.methodTabText, loginMethod === "phone" && styles.methodTabTextActive]}>رقم الموبايل</Text>
+                <Text style={[styles.methodSubText, loginMethod === "phone" && styles.methodTabTextActive]}>Mobile</Text>
+              </Pressable>
             </View>
             <Text style={styles.label}>{loginMethod === "email" ? "البريد الإلكتروني" : "رقم الموبايل المصري"}</Text>
             <TextInput value={identifier} onChangeText={setIdentifier} placeholder={loginMethod === "email" ? "name@example.com" : "01012345678"} placeholderTextColor="#929BAD" style={styles.input} textAlign={loginMethod === "email" ? "left" : "right"} autoCapitalize="none" keyboardType={loginMethod === "email" ? "email-address" : "phone-pad"} />
@@ -174,10 +182,13 @@ const styles = StyleSheet.create({
   title: { color: NAVY, fontSize: 24, fontWeight: "900", textAlign: "right", marginTop: 2 },
   subtitle: { color: MUTED, textAlign: "right", marginTop: 6, marginBottom: 18, fontSize: 12 },
   tabs: { flexDirection: "row-reverse", backgroundColor: "#E8EDF5", borderRadius: 15, padding: 4, marginBottom: 16 },
-  methodTabs: { flexDirection: "row-reverse", backgroundColor: "#F1F4F8", borderRadius: 12, padding: 4, marginBottom: 8 },
-  methodTab: { flex: 1, borderRadius: 9, paddingVertical: 11, alignItems: "center" },
-  methodTabActive: { backgroundColor: NAVY },
-  methodTabText: { color: MUTED, fontSize: 11, fontWeight: "800" },
+  methodHeading: { color: NAVY, fontSize: 15, fontWeight: "900", textAlign: "right", marginTop: 2, marginBottom: 10 },
+  methodTabs: { flexDirection: "row-reverse", backgroundColor: "#F1F4F8", borderRadius: 16, padding: 5, marginBottom: 12, gap: 8 },
+  methodTab: { flex: 1, minHeight: 92, borderRadius: 13, paddingVertical: 12, paddingHorizontal: 5, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "#E2E7EF", backgroundColor: "#FFFFFF" },
+  methodTabActive: { backgroundColor: NAVY, borderColor: GOLD, borderWidth: 2 },
+  methodIcon: { color: BLUE, fontSize: 22, fontWeight: "900", marginBottom: 4 },
+  methodTabText: { color: NAVY, fontSize: 13, fontWeight: "900" },
+  methodSubText: { color: MUTED, fontSize: 10, fontWeight: "700", marginTop: 3 },
   methodTabTextActive: { color: "#FFFFFF" },
   tab: { flex: 1, borderRadius: 11, padding: 12, alignItems: "center" },
   activeTab: { backgroundColor: "#FFFFFF" },
