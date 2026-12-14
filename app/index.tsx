@@ -88,13 +88,21 @@ export default function HomeScreen() {
           setLocationMessage("اسمح لفوريرا بالوصول للموقع لتحديد مكانك تلقائيًا.");
           return;
         }
-        const last = await Location.getLastKnownPositionAsync();
         let current: Location.LocationObject | null = null;
-        try { current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: true }); } catch { current = null; }
+        try {
+          current = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.BestForNavigation,
+            mayShowUserSettingsDialog: true
+          });
+        } catch {
+          current = null;
+        }
         if (!active) return;
-        const coords = current?.coords ?? last?.coords;
-        if (!coords) {
-          setLocationMessage("تعذر قراءة موقعك. اضغط زر تحديد الموقع.");
+        // Never use a stale cached coordinate as the pickup point.
+        // A fresh GPS fix is required so an old location cannot appear as the user's current address.
+        const coords = current?.coords;
+        if (!coords || !Number.isFinite(coords.latitude) || !Number.isFinite(coords.longitude)) {
+          setLocationMessage("لم نتمكن من قراءة موقع GPS الحالي. شغّل الموقع واضغط زر تحديد موقعي للمحاولة مرة أخرى.");
           return;
         }
         const point = { latitude: coords.latitude, longitude: coords.longitude };
