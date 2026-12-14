@@ -120,9 +120,12 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Pressable onPress={() => router.back()} style={styles.back}><Text style={styles.backText}>→ رجوع</Text></Pressable>
-        <View style={styles.brandMark}><Text style={styles.markText}>ف</Text></View>
-        <Text style={styles.brand}>FORIRA</Text>
-        <Text style={styles.title}>{mode === "login" ? "أهلاً بعودتك" : "أنشئ حسابك"}</Text>
+        <View style={styles.hero}>
+          <View style={styles.brandMark}><Text style={styles.markText}>ف</Text></View>
+          <Text style={styles.brand}>FORIRA</Text>
+          <Text style={styles.heroTagline}>مشوارك أسهل.. من أول خطوة</Text>
+        </View>
+        <Text style={styles.title}>{mode === "login" ? "أهلاً بعودتك" : "ابدأ رحلتك مع فوريرا"}</Text>
         <Text style={styles.subtitle}>سجّل بالبريد الإلكتروني أو رقم الموبايل المصري</Text>
 
         <>
@@ -152,24 +155,26 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F4F6FA" },
-  content: { padding: 22, paddingBottom: 40 },
-  back: { alignSelf: "flex-start", paddingVertical: 8 },
-  backText: { color: BLUE, fontWeight: "700" },
-  brandMark: { alignSelf: "center", marginTop: 22, width: 58, height: 58, borderRadius: 19, backgroundColor: NAVY, alignItems: "center", justifyContent: "center" },
+  safe: { flex: 1, backgroundColor: "#F5F7FB" },
+  content: { padding: 18, paddingBottom: 42 },
+  back: { alignSelf: "flex-start", paddingVertical: 8, paddingHorizontal: 5 },
+  backText: { color: BLUE, fontWeight: "800", fontSize: 13 },
+  hero: { backgroundColor: NAVY, borderRadius: 24, paddingVertical: 25, paddingHorizontal: 20, alignItems: "center", marginTop: 8, marginBottom: 24, elevation: 3 },
+  brandMark: { width: 58, height: 58, borderRadius: 19, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   markText: { color: GOLD, fontSize: 30, fontWeight: "900" },
-  brand: { color: NAVY, fontSize: 22, fontWeight: "900", letterSpacing: 2, textAlign: "center", marginTop: 10 },
-  title: { color: NAVY, fontSize: 24, fontWeight: "900", textAlign: "right", marginTop: 28 },
-  subtitle: { color: MUTED, textAlign: "right", marginTop: 6, marginBottom: 20, fontSize: 13 },
-  tabs: { flexDirection: "row-reverse", backgroundColor: "#E9EDF3", borderRadius: 14, padding: 4, marginBottom: 16 },
+  brand: { color: "#FFFFFF", fontSize: 23, fontWeight: "900", letterSpacing: 2, textAlign: "center", marginTop: 10 },
+  heroTagline: { color: "#D8E0EC", fontSize: 11, fontWeight: "700", marginTop: 6 },
+  title: { color: NAVY, fontSize: 24, fontWeight: "900", textAlign: "right", marginTop: 2 },
+  subtitle: { color: MUTED, textAlign: "right", marginTop: 6, marginBottom: 18, fontSize: 12 },
+  tabs: { flexDirection: "row-reverse", backgroundColor: "#E8EDF5", borderRadius: 15, padding: 4, marginBottom: 16 },
   tab: { flex: 1, borderRadius: 11, padding: 12, alignItems: "center" },
   activeTab: { backgroundColor: "#FFFFFF" },
   tabText: { color: MUTED, fontSize: 13, fontWeight: "700" },
   activeTabText: { color: NAVY },
-  form: { backgroundColor: "#FFFFFF", borderRadius: 20, padding: 18, borderWidth: 1, borderColor: "#E5E9F0" },
+  form: { backgroundColor: "#FFFFFF", borderRadius: 22, padding: 19, borderWidth: 1, borderColor: "#E5E9F0", elevation: 2 },
   label: { color: NAVY, fontSize: 13, fontWeight: "800", textAlign: "right", marginTop: 12, marginBottom: 7 },
   input: { minHeight: 50, borderRadius: 12, borderWidth: 1, borderColor: "#E3E8F0", backgroundColor: "#FAFBFD", paddingHorizontal: 13, color: NAVY, fontSize: 14 },
-  primary: { backgroundColor: BLUE, borderRadius: 14, minHeight: 52, alignItems: "center", justifyContent: "center", marginTop: 22 },
+  primary: { backgroundColor: NAVY, borderRadius: 15, minHeight: 54, alignItems: "center", justifyContent: "center", marginTop: 22, elevation: 2 },
   primaryText: { color: "#FFFFFF", fontSize: 15, fontWeight: "900" },
   disabled: { opacity: 0.65 },
   hint: { color: MUTED, textAlign: "center", fontSize: 11, lineHeight: 18, marginTop: 13 },
