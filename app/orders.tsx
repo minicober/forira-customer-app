@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Linking, Image } from "react-native";
-import MapView, { Marker, Polyline } from "react-native-maps";
+import { WebView } from "react-native-webview";
 import { decodePolyline } from "../src/lib/polyline";
 import { router, useFocusEffect } from "expo-router";
 import { ActivityIndicator, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View, Alert } from "react-native";
@@ -247,30 +247,13 @@ export default function OrdersScreen() {
                 {captainDetails[order.id].location ? (
                   <>
                     <View style={styles.trackingMap}>
-                      <MapView
+                      <WebView
+                        originWhitelist={["https://*", "http://*", "about:"]}
+                        javaScriptEnabled
+                        domStorageEnabled
+                        source={{ html: "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css\"><style>html,body,#map{height:100%;margin:0}</style></head><body><div id=\"map\"></div><script src=\"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js\"></script><script>const pts=" + JSON.stringify([{latitude:0,longitude:0}]) + ";const route=" + JSON.stringify(decodePolyline(captainDetails[order.id].route_polyline ?? "")) + ";const all=[[order.pickup_lat,order.pickup_lng],[order.dropoff_lat,order.dropoff_lng],[captainDetails[order.id].location!.latitude,captainDetails[order.id].location!.longitude]].concat(route.map(p=>[p.latitude,p.longitude]));const map=L.map(\"map\").fitBounds(all);L.tileLayer(\"https://tile.openstreetmap.org/{z}/{x}/{y}.png\").addTo(map);L.polyline(route.map(p=>[p.latitude,p.longitude]),{color:\"#315A91\",weight:5}).addTo(map);L.marker(all[0]).addTo(map).bindPopup(\"الاستلام\");L.marker(all[1]).addTo(map).bindPopup(\"الوجهة\");L.marker(all[2]).addTo(map).bindPopup(\"الكابتن\");</script></body></html>" }}
                         style={StyleSheet.absoluteFill}
-                        initialRegion={{
-                          latitude: (order.pickup_lat + order.dropoff_lat + captainDetails[order.id].location!.latitude) / 3,
-                          longitude: (order.pickup_lng + order.dropoff_lng + captainDetails[order.id].location!.longitude) / 3,
-                          latitudeDelta: Math.max(
-                            0.025,
-                            Math.abs(order.pickup_lat - order.dropoff_lat) * 1.8,
-                            Math.abs(order.pickup_lat - captainDetails[order.id].location!.latitude) * 1.8,
-                            Math.abs(order.dropoff_lat - captainDetails[order.id].location!.latitude) * 1.8
-                          ),
-                          longitudeDelta: Math.max(
-                            0.025,
-                            Math.abs(order.pickup_lng - order.dropoff_lng) * 1.8,
-                            Math.abs(order.pickup_lng - captainDetails[order.id].location!.longitude) * 1.8,
-                            Math.abs(order.dropoff_lng - captainDetails[order.id].location!.longitude) * 1.8
-                          )
-                        }}
-                      >
-                        <Polyline coordinates={decodePolyline(captainDetails[order.id].route_polyline ?? "")} strokeColor={BLUE} strokeWidth={5} />
-                        <Marker coordinate={{ latitude: order.pickup_lat, longitude: order.pickup_lng }} title="الاستلام" pinColor={BLUE} />
-                        <Marker coordinate={{ latitude: order.dropoff_lat, longitude: order.dropoff_lng }} title="الوجهة" pinColor="#C9A96E" />
-                        <Marker coordinate={{ latitude: captainDetails[order.id].location!.latitude, longitude: captainDetails[order.id].location!.longitude }} title="موقع الكابتن" />
-                      </MapView>
+                      />            </MapView>
                     </View>
                     <Text style={styles.locationText}>آخر تحديث لموقع الكابتن: {new Date(captainDetails[order.id].location!.updated_at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</Text>
                   </>
