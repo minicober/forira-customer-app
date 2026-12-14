@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, View } from "react-native";
@@ -7,32 +7,41 @@ import { supabase } from "../src/lib/supabase";
 export default function RootLayout() {
   const router = useRouter();
   const segments = useSegments();
+  const segmentsRef = useRef(segments);
   const [checkingSession, setCheckingSession] = useState(true);
+
+  // Keep the latest route available without rebuilding the auth subscription
+  // every time Expo Router changes segments.
+  segmentsRef.current = segments;
 
   useEffect(() => {
     let mounted = true;
-    const applyAuthRoute = (hasSession: boolean) => {
+
+    async function checkInitialSession() {
+      const { data, error } = await supabase.auth.getSession();
       if (!mounted) return;
-      const onLoginScreen = segments[0] === "login";
-      if (!hasSession && !onLoginScreen) router.replace("/login");
-      else if (hasSession && onLoginScreen) router.replace("/");
-      setCheckingSession(false);
-    };
-
-    supabase.auth.getSession().then(({ data, error }) => {
       if (error) console.warn("Session check failed:", error.message);
-      applyAuthRoute(!!data.session);
-    });
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      applyAuthRoute(!!session);
+      const onLoginScreen = segmentsRef.current[0] === "login";
+      if (!data.session && !onLoginScreen) router.replace("/login");
+      else if (data.session && onLoginScreen) router.replace("/");
+      setCheckingSession(false);
+    }
+
+    void checkInitialSession();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+      const onLoginScreen = segmentsRef.current[0] === "login";
+      if (event === "SIGNED_OUT" && !onLoginScreen) router.replace("/login");
+      if (event === "SIGNED_IN" && session && onLoginScreen) router.replace("/");
     });
 
     return () => {
       mounted = false;
       authListener.subscription.unsubscribe();
     };
-  }, [router, segments]);
+  }, [router]);
 
   if (checkingSession) {
     return (
