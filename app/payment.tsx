@@ -102,6 +102,9 @@ export default function PaymentScreen() {
         }
       });
       if (error || !data?.order?.id) {
+        if (packagePhotoPath) {
+          await supabase.storage.from("forira-parcel-photos").remove([packagePhotoPath]).catch(() => {});
+        }
         const reason = data?.error || error?.message || "ORDER_CREATE_FAILED";
         Alert.alert("تعذر إنشاء الطلب", reason === "QUOTE_EXPIRED_OR_NOT_FOUND"
           ? "انتهت صلاحية السعر. ارجع واحسب السعر مرة أخرى."
