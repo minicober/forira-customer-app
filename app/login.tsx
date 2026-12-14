@@ -9,6 +9,7 @@ const GOLD = "#C9A96E";
 const MUTED = "#778197";
 
 type Mode = "login" | "signup";
+type LoginMethod = "email" | "phone";
 
 function cleanPhone(value: string) {
   return value
@@ -35,16 +36,17 @@ function isEmail(value: string) {
 export default function LoginScreen() {
   const [mode, setMode] = useState<Mode>("login");
   const [identifier, setIdentifier] = useState("");
+  const [loginMethod, setLoginMethod] = useState<LoginMethod>("email");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function submit() {
     const value = identifier.trim();
-    const email = isEmail(value) ? value.toLowerCase() : null;
-    const phone = isEgyptianPhone(value) ? normalizeEgyptianPhone(value) : null;
+    const email = loginMethod === "email" && isEmail(value) ? value.toLowerCase() : null;
+    const phone = loginMethod === "phone" && isEgyptianPhone(value) ? normalizeEgyptianPhone(value) : null;
     if (!email && !phone) {
-      Alert.alert("راجع بيانات الدخول", "اكتب بريدًا إلكترونيًا صحيحًا أو رقم موبايل مصري يبدأ بـ 010 أو 011 أو 012 أو 015.");
+      Alert.alert("راجع بيانات الدخول", loginMethod === "email" ? "اكتب بريدًا إلكترونيًا صحيحًا مثل name@example.com." : "اكتب رقم موبايل مصري يبدأ بـ 010 أو 011 أو 012 أو 015.");
       return;
     }
     if (mode === "signup" && fullName.trim().length < 2) {
@@ -138,14 +140,19 @@ export default function LoginScreen() {
               <Text style={styles.label}>الاسم بالكامل</Text>
               <TextInput value={fullName} onChangeText={setFullName} placeholder="اكتب اسمك" placeholderTextColor="#929BAD" style={styles.input} textAlign="right" />
             </> : null}
-            <Text style={styles.label}>البريد الإلكتروني أو رقم الموبايل</Text>
-            <TextInput value={identifier} onChangeText={setIdentifier} placeholder="example@mail.com أو 010..." placeholderTextColor="#929BAD" style={styles.input} textAlign="right" autoCapitalize="none" keyboardType={identifier.includes("@") ? "email-address" : "phone-pad"} />
+            <Text style={styles.label}>طريقة {mode === "login" ? "تسجيل الدخول" : "إنشاء الحساب"}</Text>
+            <View style={styles.methodTabs}>
+              <Pressable onPress={() => { setLoginMethod("email"); setIdentifier(""); }} style={[styles.methodTab, loginMethod === "email" && styles.methodTabActive]}><Text style={[styles.methodTabText, loginMethod === "email" && styles.methodTabTextActive]}>بالبريد الإلكتروني</Text></Pressable>
+              <Pressable onPress={() => { setLoginMethod("phone"); setIdentifier(""); }} style={[styles.methodTab, loginMethod === "phone" && styles.methodTabActive]}><Text style={[styles.methodTabText, loginMethod === "phone" && styles.methodTabTextActive]}>برقم الموبايل</Text></Pressable>
+            </View>
+            <Text style={styles.label}>{loginMethod === "email" ? "البريد الإلكتروني" : "رقم الموبايل المصري"}</Text>
+            <TextInput value={identifier} onChangeText={setIdentifier} placeholder={loginMethod === "email" ? "name@example.com" : "01012345678"} placeholderTextColor="#929BAD" style={styles.input} textAlign={loginMethod === "email" ? "left" : "right"} autoCapitalize="none" keyboardType={loginMethod === "email" ? "email-address" : "phone-pad"} />
             <Text style={styles.label}>كلمة المرور</Text>
             <TextInput value={password} onChangeText={setPassword} placeholder="الإيميل: 6 أحرف على الأقل، الهاتف: 8 أحرف" placeholderTextColor="#929BAD" style={styles.input} textAlign="right" secureTextEntry />
             <Pressable disabled={loading} onPress={submit} style={[styles.primary, loading && styles.disabled]}>
               {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>{mode === "login" ? "دخول" : "إنشاء الحساب"}</Text>}
             </Pressable>
-            <Text style={styles.hint}>الدخول بالإيميل أو رقم الموبايل المصري متاح بكلمة المرور. لا نحتاج رسائل SMS لحسابات الهاتف.</Text>
+            <Text style={styles.hint}>{loginMethod === "email" ? "يمكنك إنشاء حساب جديد أو الدخول بحسابك باستخدام البريد الإلكتروني وكلمة المرور." : "يمكنك إنشاء حساب جديد أو الدخول برقم الموبايل المصري وكلمة المرور دون رسائل SMS."}</Text>
           </View>
         </>
         <Text style={styles.footer}>FORIRA · مشوارك أسهل</Text>
@@ -167,6 +174,11 @@ const styles = StyleSheet.create({
   title: { color: NAVY, fontSize: 24, fontWeight: "900", textAlign: "right", marginTop: 2 },
   subtitle: { color: MUTED, textAlign: "right", marginTop: 6, marginBottom: 18, fontSize: 12 },
   tabs: { flexDirection: "row-reverse", backgroundColor: "#E8EDF5", borderRadius: 15, padding: 4, marginBottom: 16 },
+  methodTabs: { flexDirection: "row-reverse", backgroundColor: "#F1F4F8", borderRadius: 12, padding: 4, marginBottom: 8 },
+  methodTab: { flex: 1, borderRadius: 9, paddingVertical: 11, alignItems: "center" },
+  methodTabActive: { backgroundColor: NAVY },
+  methodTabText: { color: MUTED, fontSize: 11, fontWeight: "800" },
+  methodTabTextActive: { color: "#FFFFFF" },
   tab: { flex: 1, borderRadius: 11, padding: 12, alignItems: "center" },
   activeTab: { backgroundColor: "#FFFFFF" },
   tabText: { color: MUTED, fontSize: 13, fontWeight: "700" },
