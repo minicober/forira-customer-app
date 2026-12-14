@@ -37,8 +37,6 @@ export default function LoginScreen() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
-  const [otp, setOtp] = useState("");
-  const [waitingForPhoneOtp, setWaitingForPhoneOtp] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function submit() {
@@ -117,23 +115,6 @@ export default function LoginScreen() {
     }
   }
 
-  async function verifyPhoneOtp() {
-    const phone = normalizeEgyptianPhone(identifier.trim());
-    if (!/^\d{6}$/.test(otp.trim())) {
-      Alert.alert("رمز غير صحيح", "اكتب رمز التحقق المكوّن من 6 أرقام.");
-      return;
-    }
-    setLoading(true);
-    try {
-      const { error } = await supabase.auth.verifyOtp({ phone, token: otp.trim(), type: "sms" });
-      if (error) throw error;
-      router.replace("/");
-    } catch (error) {
-      Alert.alert("تعذر تأكيد الرقم", error instanceof Error ? error.message : "حاول مرة أخرى.");
-    } finally {
-      setLoading(false);
-    }
-  }
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -141,10 +122,10 @@ export default function LoginScreen() {
         <Pressable onPress={() => router.back()} style={styles.back}><Text style={styles.backText}>→ رجوع</Text></Pressable>
         <View style={styles.brandMark}><Text style={styles.markText}>ف</Text></View>
         <Text style={styles.brand}>FORIRA</Text>
-        <Text style={styles.title}>{waitingForPhoneOtp ? "تأكيد رقم الموبايل" : mode === "login" ? "أهلاً بعودتك" : "أنشئ حسابك"}</Text>
+        <Text style={styles.title}>{mode === "login" ? "أهلاً بعودتك" : "أنشئ حسابك"}</Text>
         <Text style={styles.subtitle}>سجّل بالبريد الإلكتروني أو رقم الموبايل المصري</Text>
 
-        {!waitingForPhoneOtp ? <>
+        {<>
           <View style={styles.tabs}>
             <Pressable onPress={() => setMode("login")} style={[styles.tab, mode === "login" && styles.activeTab]}><Text style={[styles.tabText, mode === "login" && styles.activeTabText]}>تسجيل الدخول</Text></Pressable>
             <Pressable onPress={() => setMode("signup")} style={[styles.tab, mode === "signup" && styles.activeTab]}><Text style={[styles.tabText, mode === "signup" && styles.activeTabText]}>حساب جديد</Text></Pressable>
@@ -157,20 +138,13 @@ export default function LoginScreen() {
             <Text style={styles.label}>البريد الإلكتروني أو رقم الموبايل</Text>
             <TextInput value={identifier} onChangeText={setIdentifier} placeholder="example@mail.com أو 010..." placeholderTextColor="#929BAD" style={styles.input} textAlign="right" autoCapitalize="none" keyboardType={identifier.includes("@") ? "email-address" : "phone-pad"} />
             <Text style={styles.label}>كلمة المرور</Text>
-            <TextInput value={password} onChangeText={setPassword} placeholder="6 أحرف أو أرقام على الأقل" placeholderTextColor="#929BAD" style={styles.input} textAlign="right" secureTextEntry />
+            <TextInput value={password} onChangeText={setPassword} placeholder="الإيميل: 6 أحرف على الأقل، الهاتف: 8 أحرف" placeholderTextColor="#929BAD" style={styles.input} textAlign="right" secureTextEntry />
             <Pressable disabled={loading} onPress={submit} style={[styles.primary, loading && styles.disabled]}>
               {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>{mode === "login" ? "دخول" : "إنشاء الحساب"}</Text>}
             </Pressable>
-            <Text style={styles.hint}>يتم حفظ جلسة الدخول على الجهاز. تأكيد الهاتف يحتاج تفعيل مزود SMS من إعدادات المشروع.</Text>
+            <Text style={styles.hint}>الدخول بالإيميل أو رقم الموبايل المصري متاح بكلمة المرور. لا نحتاج رسائل SMS لحسابات الهاتف.</Text>
           </View>
-        </> : <View style={styles.form}>
-          <Text style={styles.label}>رمز التحقق المرسل برسالة SMS</Text>
-          <TextInput value={otp} onChangeText={setOtp} placeholder="000000" placeholderTextColor="#929BAD" style={styles.input} textAlign="center" keyboardType="number-pad" maxLength={6} />
-          <Pressable disabled={loading} onPress={verifyPhoneOtp} style={[styles.primary, loading && styles.disabled]}>
-            {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>تأكيد الرقم</Text>}
-          </Pressable>
-          <Pressable onPress={() => { setWaitingForPhoneOtp(false); setOtp(""); }} style={styles.cancelOtp}><Text style={styles.backText}>رجوع لبيانات التسجيل</Text></Pressable>
-        </View>}
+        </>}
         <Text style={styles.footer}>FORIRA · مشوارك أسهل</Text>
       </ScrollView>
     </SafeAreaView>
@@ -199,6 +173,5 @@ const styles = StyleSheet.create({
   primaryText: { color: "#FFFFFF", fontSize: 15, fontWeight: "900" },
   disabled: { opacity: 0.65 },
   hint: { color: MUTED, textAlign: "center", fontSize: 11, lineHeight: 18, marginTop: 13 },
-  cancelOtp: { alignItems: "center", padding: 14 },
   footer: { color: MUTED, textAlign: "center", fontSize: 11, marginTop: 24 }
 });
