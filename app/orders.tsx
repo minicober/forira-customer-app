@@ -225,7 +225,7 @@ export default function OrdersScreen() {
                     <Text style={styles.ratingTitle}>قيّم تجربتك مع الكابتن</Text>
                     <View style={styles.ratingStars}>
                       {[1, 2, 3, 4, 5].map(star => (
-                        <Pressable key={star} disabled={ratingBusy === order.id} onPress={() => submitCaptainRating(order.id, order.captain_id!, star)} style={styles.starButton}>
+                        <Pressable key={star} disabled={ratingBusy === order.id} onPress={() => submitCaptainRating(order.id, order.driver_id!, star)} style={styles.starButton}>
                           <Text style={styles.starText}>★ {star}</Text>
                         </Pressable>
                       ))}
