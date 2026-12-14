@@ -53,25 +53,48 @@ export default function LoginScreen() {
       Alert.alert("الاسم مطلوب", "اكتب اسمك بالكامل للمتابعة.");
       return;
     }
-    if (password.length < 6) {
-      Alert.alert("كلمة المرور قصيرة", "اكتب كلمة مرور من 6 أحرف أو أرقام على الأقل.");
+    if (password.length < (phone ? 8 : 6)) {
+      Alert.alert("كلمة المرور قصيرة", phone
+        ? "للتسجيل برقم الهاتف، استخدم كلمة مرور من 8 أحرف أو أرقام على الأقل."
+        : "اكتب كلمة مرور من 6 أحرف أو أرقام على الأقل.");
       return;
     }
 
     setLoading(true);
     try {
+      if (phone) {
+        const { data, error } = await supabase.functions.invoke("customer-phone-auth", {
+          body: {
+            action: mode,
+            phone,
+            password,
+            ...(mode === "signup" ? { full_name: fullName.trim() } : {}),
+          },
+        });
+        if (error) {
+          const detail = typeof data?.error === "string" ? data.error : error.message;
+          throw new Error(detail || "تعذر الاتصال بخدمة تسجيل الهاتف.");
+        }
+        if (typeof data?.access_token !== "string" || typeof data?.refresh_token !== "string") {
+          throw new Error(typeof data?.error === "string" ? data.error : "لم يتم استلام جلسة دخول صحيحة.");
+        }
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: data.access_token,
+          refresh_token: data.refresh_token,
+        });
+        if (sessionError) throw sessionError;
+        Alert.alert(mode === "signup" ? "تم إنشاء الحساب" : "تم تسجيل الدخول", "أهلاً بيك في فوريرا.");
+        router.replace("/");
+        return;
+      }
+
       if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
-          ...(email ? { email } : { phone: phone! }),
+          email: email!,
           password,
           options: { data: { full_name: fullName.trim(), role: "customer" } },
         });
         if (error) throw error;
-        if (phone && !data.session) {
-          setWaitingForPhoneOtp(true);
-          Alert.alert("تأكيد رقم الموبايل", "تم إرسال رمز التحقق إذا كان مزود الرسائل مفعّلًا للمشروع. أدخل الرمز المكوّن من 6 أرقام.");
-          return;
-        }
         if (data.session) {
           Alert.alert("تم إنشاء الحساب", "حسابك اتعمل بنجاح.");
           router.replace("/");
@@ -79,12 +102,10 @@ export default function LoginScreen() {
           Alert.alert("راجع بريدك الإلكتروني", "تم إرسال رسالة تأكيد. افتح الرسالة لتفعيل الحساب ثم ارجع وسجّل الدخول.");
         }
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword(
-          email ? { email, password } : { phone: phone!, password }
-        );
+        const { data, error } = await supabase.auth.signInWithPassword({ email: email!, password });
         if (error) throw error;
         if (!data.session || !data.user) {
-          throw new Error("تم قبول بيانات الدخول لكن لم يتم إنشاء جلسة. حاول مرة أخرى.");
+          throw new Error("لم يتم إنشاء جلسة دخول. حاول مرة أخرى.");
         }
         router.replace("/");
       }
