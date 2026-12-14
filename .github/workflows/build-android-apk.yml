@@ -11,6 +11,7 @@ on:
       - "package-lock.json"
       - "app.json"
       - "app.config.js"
+      - "assets/**"
       - "scripts/**"
       - ".github/workflows/build-android-apk.yml"
 
