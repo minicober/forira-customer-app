@@ -36,6 +36,7 @@ const statusLabels: Record<string, string> = {
   accepted: "تم قبول الطلب",
   arrived_pickup: "الكابتن وصل للاستلام",
   picked_up: "الرحلة بدأت",
+  arrived_dropoff: "الكابتن وصل للوجهة",
   in_progress: "الرحلة جارية",
   delivered: "تم التسليم",
   completed: "مكتمل",
