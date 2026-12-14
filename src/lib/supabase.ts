@@ -10,8 +10,8 @@ if (!supabaseUrl || !supabasePublishableKey) {
 }
 
 export const supabase = createClient(
-  supabaseUrl || "https://ybtjhmqmflvxttjdentt.supabase.co",
-  supabasePublishableKey || "sb_publishable_rxVZVmN6ZXd_xqorTgPcqQ_eq6iuZAS",
+  supabaseUrl || "https://skwlowiveaklsvhuvfjx.supabase.co",
+  supabasePublishableKey || "sb_publishable_J3mwao-2VwayHLjyXe0ong_HxuGQYGd",
   {
     auth: {
       storage: AsyncStorage,
