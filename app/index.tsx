@@ -33,8 +33,8 @@ osm.on('tileerror',()=>{status.textContent='الخريطة لم تستجب. اف
 osm.addTo(map);
 const pins={pickup:null,destination:null,current:null};
 function putPin(type,lat,lng){if(pins[type])map.removeLayer(pins[type]);const color=type==='pickup'?'#315A91':type==='destination'?'#C9A96E':'#1B9B72';pins[type]=L.circleMarker([lat,lng],{radius:type==='current'?8:9,color:'#fff',weight:3,fillColor:color,fillOpacity:1}).addTo(map).bindPopup(type==='pickup'?'مكان الاستلام':type==='destination'?'الوجهة':'موقعك الحالي');}
-map.on('click',e=>send('point',{latitude:e.latlng.lat,longitude:e.latlng.lng}));
-function receive(e){try{const d=JSON.parse(e.data);if(d.type==='pin')putPin(d.kind,d.latitude,d.longitude);if(d.type==='center'){map.setView([d.latitude,d.longitude],16);putPin(d.kind,d.latitude,d.longitude);}}catch(_){ }}
+map.on('click',e=>{const kind=window.__selecting||'pickup';putPin(kind,e.latlng.lat,e.latlng.lng);send('point',{latitude:e.latlng.lat,longitude:e.latlng.lng,kind});});
+function receive(e){try{const d=JSON.parse(e.data);if(d.type==='mode')window.__selecting=d.kind;if(d.type==='pin')putPin(d.kind,d.latitude,d.longitude);if(d.type==='center'){map.setView([d.latitude,d.longitude],16);putPin(d.kind,d.latitude,d.longitude);}}catch(_){ }}
 document.addEventListener('message',receive);window.addEventListener('message',receive);
 setTimeout(()=>map.invalidateSize(true),500);
 });</script></body></html>`;
@@ -50,6 +50,9 @@ function addressFromParts(parts: Location.LocationGeocodedAddress[]) {
 export default function HomeScreen() {
   const [orderType, setOrderType] = useState<"ride" | "delivery">("ride");
   const [pickup, setPickup] = useState("");
+  const [placeQuery, setPlaceQuery] = useState("");
+  const [placeSuggestions, setPlaceSuggestions] = useState<Array<{display_name:string;lat:string;lon:string}>>([]);
+  const [searchingPlaces, setSearchingPlaces] = useState(false);
   const [destination, setDestination] = useState("");
   const [pickupPoint, setPickupPoint] = useState<Point | null>(null);
   const [destinationPoint, setDestinationPoint] = useState<Point | null>(null);
@@ -127,6 +130,38 @@ export default function HomeScreen() {
   }, []);
 
   useEffect(() => {
+    mapRef.current?.postMessage(JSON.stringify({ type: "mode", kind: selecting }));
+  }, [selecting]);
+
+  useEffect(() => {
+    const query = placeQuery.trim();
+    if (query.length < 3) { setPlaceSuggestions([]); return; }
+    let active = true;
+    const timer = setTimeout(async () => {
+      setSearchingPlaces(true);
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=eg&q=${encodeURIComponent(query)}`;
+        const response = await fetch(url, { headers: { "Accept-Language": "ar,en" } });
+        if (!response.ok) throw new Error("PLACE_SEARCH_FAILED");
+        const results = await response.json();
+        if (active) setPlaceSuggestions(Array.isArray(results) ? results : []);
+      } catch {
+        if (active) setPlaceSuggestions([]);
+      } finally { if (active) setSearchingPlaces(false); }
+    }, 800);
+    return () => { active = false; clearTimeout(timer); };
+  }, [placeQuery]);
+
+  function choosePlace(item: {display_name:string;lat:string;lon:string}) {
+    const point = { latitude: Number(item.lat), longitude: Number(item.lon) };
+    if (!Number.isFinite(point.latitude) || !Number.isFinite(point.longitude)) return;
+    if (selecting === "pickup") { setPickupPoint(point); setPickup(item.display_name); }
+    else { setDestinationPoint(point); setDestination(item.display_name); }
+    mapRef.current?.postMessage(JSON.stringify({ type: "center", kind: selecting, ...point }));
+    setPlaceQuery(""); setPlaceSuggestions([]);
+  }
+
+  useEffect(() => {
     if (pickupPoint) mapRef.current?.postMessage(JSON.stringify({ type: "pin", kind: "pickup", ...pickupPoint }));
   }, [pickupPoint]);
   useEffect(() => {
@@ -195,6 +230,11 @@ export default function HomeScreen() {
         <View style={styles.mapHeading}>
           <Text style={styles.mapHeadingTitle}>حدد موقعك على الخريطة</Text>
           <Text style={styles.mapHeadingHint}>اضغط على الخريطة لاختيار نقطة الاستلام أو الوصول</Text>
+        </View>
+        <View style={styles.searchWrap}>
+          <TextInput value={placeQuery} onChangeText={setPlaceQuery} placeholder={selecting === "pickup" ? "ابحث عن مكان الاستلام أو اسم الشارع" : "ابحث عن الوجهة أو اسم المكان"} placeholderTextColor="#929BAD" style={styles.searchInput} textAlign="right" />
+          {searchingPlaces ? <ActivityIndicator size="small" color={BLUE} style={styles.searchSpinner} /> : null}
+          {placeSuggestions.length > 0 ? <View style={styles.suggestionsBox}>{placeSuggestions.map((item, index) => <Pressable key={`${item.lat}-${item.lon}-${index}`} style={styles.suggestionRow} onPress={() => choosePlace(item)}><Text style={styles.suggestionText}>{item.display_name}</Text></Pressable>)}</View> : null}
         </View>
         <View style={styles.mapPanel}>
           <WebView
@@ -358,6 +398,12 @@ const styles = StyleSheet.create({
   avatar: { width: 46, height: 46, borderRadius: 16, backgroundColor: NAVY, alignItems: "center", justifyContent: "center" },
   avatarText: { color: "#FFFFFF", fontSize: 22, fontWeight: "800" },
   avatarImage: { width: 46, height: 46, borderRadius: 16 },
+  searchWrap: { position: "relative", zIndex: 20, marginBottom: 10 },
+  searchInput: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#DDE4EF", borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13, color: NAVY, fontSize: 13 },
+  searchSpinner: { position: "absolute", left: 12, top: 14 },
+  suggestionsBox: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E2E7EF", borderRadius: 12, marginTop: 4, overflow: "hidden", elevation: 5 },
+  suggestionRow: { paddingHorizontal: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: "#EDF0F4" },
+  suggestionText: { color: NAVY, fontSize: 12, textAlign: "right", lineHeight: 18 },
   mapPanel: { height: 300, backgroundColor: "#E5EAF1", borderRadius: 23, overflow: "hidden", marginBottom: 8, borderWidth: 1, borderColor: "#E0E6EF", elevation: 3 },
   mapAttribution: { position: "absolute", bottom: 5, left: 8, backgroundColor: "rgba(255,255,255,0.88)", paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 },
   mapAttributionText: { color: "#344054", fontSize: 8, fontWeight: "600" },
