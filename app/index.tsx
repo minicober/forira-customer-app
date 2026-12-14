@@ -69,8 +69,8 @@ export default function HomeScreen() {
       const { data } = await supabase.from("profiles").select("avatar_path").eq("id", auth.user.id).maybeSingle();
       if (!active) return;
       if (data?.avatar_path) {
-        const { data: url } = supabase.storage.from("forira-avatars").getPublicUrl(data.avatar_path);
-        setAvatarUrl(url.publicUrl + "?v=" + Date.now());
+        const { data: signed } = await supabase.storage.from("forira-avatars").createSignedUrl(data.avatar_path, 60 * 60);
+        setAvatarUrl(signed?.signedUrl ?? null);
       } else setAvatarUrl(null);
     }
     void loadAvatar();
