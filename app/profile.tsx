@@ -40,8 +40,8 @@ export default function ProfileScreen() {
       setProfile(next);
       setName(next.full_name ?? "");
       if (next.avatar_path) {
-        const { data: publicData } = supabase.storage.from("forira-avatars").getPublicUrl(next.avatar_path);
-        setAvatarUrl(publicData.publicUrl);
+        const { data: signedData } = await supabase.storage.from("forira-avatars").createSignedUrl(next.avatar_path, 60 * 60);
+        setAvatarUrl(signedData?.signedUrl ?? null);
       } else setAvatarUrl(null);
     } catch (e: any) {
       Alert.alert("تعذر تحميل الحساب", e.message ?? "حاول مرة أخرى");
@@ -86,13 +86,14 @@ export default function ProfileScreen() {
         contentType: mime, upsert: false
       });
       if (uploadError) throw uploadError;
-      const { data: urlData } = supabase.storage.from("forira-avatars").getPublicUrl(path);
+      const { data: signedData, error: signedError } = await supabase.storage.from("forira-avatars").createSignedUrl(path, 60 * 60);
+      if (signedError || !signedData?.signedUrl) throw signedError ?? new Error("تعذر إنشاء رابط الصورة.");
       const { error: updateError } = await supabase.from("profiles").update({
-        avatar_path: path, avatar_url: urlData.publicUrl
+        avatar_path: path, avatar_url: null
       }).eq("id", auth.user.id);
       if (updateError) throw updateError;
       setProfile(current => ({ ...current, avatar_path: path }));
-      setAvatarUrl(urlData.publicUrl + "?v=" + Date.now());
+      setAvatarUrl(signedData.signedUrl);
       Alert.alert("تم تحديث الصورة", "صورتك الشخصية اتحفظت بنجاح.");
     } catch (e: any) {
       Alert.alert("تعذر رفع الصورة", e.message ?? "حاول مرة أخرى");
