@@ -98,7 +98,7 @@ export default function OrdersScreen() {
       setPackagePhotoUrls(photoMap);
       const completedIds = nextOrders.filter(o => o.status === "delivered" || o.status === "completed").map(o => o.id);
       if (completedIds.length) {
-        const { data: ratings } = await supabase.from("captain_ratings").select("order_id").in("order_id", completedIds);
+        const { data: ratings } = await supabase.from("driver_ratings").select("order_id").in("order_id", completedIds);
         setRatedOrderIds((ratings ?? []).map((r: { order_id: string }) => r.order_id));
       } else setRatedOrderIds([]);
       const active = nextOrders.filter(o => ["accepted", "arrived_pickup", "picked_up", "arrived_dropoff"].includes(o.status));
@@ -138,8 +138,8 @@ export default function OrdersScreen() {
     if (ratingBusy) return;
     setRatingBusy(orderId);
     const { data: auth } = await supabase.auth.getUser();
-    const { error } = await supabase.from("captain_ratings").insert({
-      order_id: orderId, captain_id: captainId, customer_id: auth.user?.id, rating
+    const { error } = await supabase.from("driver_ratings").insert({
+      order_id: orderId, driver_id: captainId, customer_id: auth.user?.id, rating
     });
     setRatingBusy(null);
     if (error) {
