@@ -14,18 +14,19 @@ function cleanPhone(value: string) {
   return value
     .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
     .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
-    .replace(/[\s()\-]/g, "");
-}
-function isEgyptianPhone(value: string) {
-  return /^(?:(?:\+?20)|0020|0)?1[0125]\d{8}$/.test(cleanPhone(value));
+    .replace(/[\s().-]/g, "")
+    .replace(/[^0-9+]/g, "");
 }
 function normalizeEgyptianPhone(value: string) {
   let digits = cleanPhone(value);
   if (digits.startsWith("0020")) digits = digits.slice(4);
   else if (digits.startsWith("+20")) digits = digits.slice(3);
-  else if (digits.startsWith("20") && digits.length === 12) digits = digits.slice(2);
-  else if (digits.startsWith("0")) digits = digits.slice(1);
+  else if (digits.startsWith("20") && digits.length >= 12) digits = digits.slice(2);
+  if (digits.startsWith("0")) digits = digits.slice(1);
   return "+20" + digits;
+}
+function isEgyptianPhone(value: string) {
+  return /^\+201[0125]\d{8}$/.test(normalizeEgyptianPhone(value));
 }
 function isEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -78,10 +79,13 @@ export default function LoginScreen() {
           Alert.alert("راجع بريدك الإلكتروني", "تم إرسال رسالة تأكيد. افتح الرسالة لتفعيل الحساب ثم ارجع وسجّل الدخول.");
         }
       } else {
-        const { error } = await supabase.auth.signInWithPassword(
+        const { data, error } = await supabase.auth.signInWithPassword(
           email ? { email, password } : { phone: phone!, password }
         );
         if (error) throw error;
+        if (!data.session || !data.user) {
+          throw new Error("تم قبول بيانات الدخول لكن لم يتم إنشاء جلسة. حاول مرة أخرى.");
+        }
         router.replace("/");
       }
     } catch (error) {

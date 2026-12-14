@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import {
@@ -6,6 +6,7 @@ import {
   ScrollView, StyleSheet, Text, TextInput, View
 } from "react-native";
 import { supabase } from "../src/lib/supabase";
+import { decode } from "base64-arraybuffer";
 
 const NAVY = "#101C35";
 const BLUE = "#315A91";
@@ -27,14 +28,14 @@ export default function ProfileScreen() {
       if (authError) throw authError;
       if (!auth.user) { router.replace("/login"); return; }
       const { data, error } = await supabase.from("profiles")
-        .select("full_name, phone, email, avatar_path")
+        .select("full_name, phone, avatar_path")
         .eq("id", auth.user.id).maybeSingle();
       if (error) throw error;
-      const next: ProfileData = data ?? {
-        full_name: auth.user.user_metadata?.full_name ?? "",
-        phone: auth.user.phone ?? null,
+      const next: ProfileData = {
+        full_name: data?.full_name ?? auth.user.user_metadata?.full_name ?? "",
+        phone: data?.phone ?? auth.user.phone ?? null,
         email: auth.user.email ?? null,
-        avatar_path: null
+        avatar_path: data?.avatar_path ?? null
       };
       setProfile(next);
       setName(next.full_name ?? "");
@@ -49,13 +50,25 @@ export default function ProfileScreen() {
 
   useFocusEffect(useCallback(() => { loadProfile(); }, [loadProfile]));
 
-  const chooseAvatar = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  const chooseAvatar = () => {
+    Alert.alert("الصورة الشخصية", "اختار مصدر الصورة", [
+      { text: "الكاميرا", onPress: () => { void uploadAvatar("camera"); } },
+      { text: "معرض الصور", onPress: () => { void uploadAvatar("library"); } },
+      { text: "إلغاء", style: "cancel" }
+    ]);
+  };
+
+  const uploadAvatar = async (source: "camera" | "library") => {
+    const permission = source === "camera"
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert("إذن الصور مطلوب", "اسمح للتطبيق بالوصول إلى الصور لاختيار صورتك الشخصية.");
+      Alert.alert("الإذن مطلوب", source === "camera" ? "اسمح لفوريرا باستخدام الكاميرا." : "اسمح لفوريرا بالوصول إلى الصور.");
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.82 });
+    const result = source === "camera"
+      ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.78, base64: true })
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.78, base64: true });
     if (result.canceled || !result.assets[0]) return;
     setSaving(true);
     try {
@@ -63,19 +76,23 @@ export default function ProfileScreen() {
       if (authError) throw authError;
       if (!auth.user) throw new Error("سجل الدخول أولاً.");
       const asset = result.assets[0];
-      const response = await fetch(asset.uri);
-      const blob = await response.blob();
-      const extension = (asset.fileName?.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const mime = asset.mimeType || "image/jpeg";
+      if (!asset.base64 || !["image/jpeg", "image/png", "image/webp"].includes(mime)) {
+        throw new Error("تعذر قراءة الصورة. استخدم JPG أو PNG أو WEBP.");
+      }
+      const extension = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
       const path = auth.user.id + "/" + Date.now() + "." + extension;
-      const { error: uploadError } = await supabase.storage.from("forira-avatars").upload(path, blob, {
-        contentType: asset.mimeType || "image/jpeg", upsert: false
+      const { error: uploadError } = await supabase.storage.from("forira-avatars").upload(path, decode(asset.base64), {
+        contentType: mime, upsert: false
       });
       if (uploadError) throw uploadError;
-      const { error: updateError } = await supabase.from("profiles").update({ avatar_path: path, updated_at: new Date().toISOString() }).eq("id", auth.user.id);
+      const { data: urlData } = supabase.storage.from("forira-avatars").getPublicUrl(path);
+      const { error: updateError } = await supabase.from("profiles").update({
+        avatar_path: path, avatar_url: urlData.publicUrl, updated_at: new Date().toISOString()
+      }).eq("id", auth.user.id);
       if (updateError) throw updateError;
       setProfile(current => ({ ...current, avatar_path: path }));
-      const { data: urlData } = supabase.storage.from("forira-avatars").getPublicUrl(path);
-      setAvatarUrl(urlData.publicUrl);
+      setAvatarUrl(urlData.publicUrl + "?v=" + Date.now());
       Alert.alert("تم تحديث الصورة", "صورتك الشخصية اتحفظت بنجاح.");
     } catch (e: any) {
       Alert.alert("تعذر رفع الصورة", e.message ?? "حاول مرة أخرى");

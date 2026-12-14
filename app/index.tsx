@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { WebView } from "react-native-webview";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import * as Location from "expo-location";
 import { supabase } from "../src/lib/supabase";
 import {
@@ -13,6 +13,7 @@ import {
   TextInput,
   StyleSheet,
   ActivityIndicator,
+  Image,
 } from "react-native";
 
 const NAVY = "#101C35";
@@ -57,7 +58,24 @@ export default function HomeScreen() {
   const [locating, setLocating] = useState(false);
   const [resolvingAddress, setResolvingAddress] = useState(false);
   const [quoteLoading, setQuoteLoading] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const mapRef = useRef<WebView>(null);
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    async function loadAvatar() {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) { if (active) setAvatarUrl(null); return; }
+      const { data } = await supabase.from("profiles").select("avatar_path").eq("id", auth.user.id).maybeSingle();
+      if (!active) return;
+      if (data?.avatar_path) {
+        const { data: url } = supabase.storage.from("forira-avatars").getPublicUrl(data.avatar_path);
+        setAvatarUrl(url.publicUrl + "?v=" + Date.now());
+      } else setAvatarUrl(null);
+    }
+    void loadAvatar();
+    return () => { active = false; };
+  }, []));
 
   useEffect(() => {
     if (pickupPoint) mapRef.current?.postMessage(JSON.stringify({ type: "pin", kind: "pickup", ...pickupPoint }));
@@ -111,7 +129,9 @@ export default function HomeScreen() {
             <Text style={styles.eyebrow}>أهلاً بيك في</Text>
             <Text style={styles.brand}>FORIRA</Text>
           </View>
-          <Pressable onPress={() => router.push("/profile")} style={styles.avatar}><Text style={styles.avatarText}>ف</Text></Pressable>
+          <Pressable onPress={() => router.push("/profile")} style={styles.avatar}>
+            {avatarUrl ? <Image source={{ uri: avatarUrl }} style={styles.avatarImage} /> : <Text style={styles.avatarText}>ف</Text>}
+          </Pressable>
         </View>
 
         <View style={styles.mapPanel}>
@@ -255,6 +275,7 @@ const styles = StyleSheet.create({
   brand: { color: NAVY, fontSize: 27, fontWeight: "900", letterSpacing: 2, textAlign: "right" },
   avatar: { width: 46, height: 46, borderRadius: 16, backgroundColor: NAVY, alignItems: "center", justifyContent: "center" },
   avatarText: { color: "#FFFFFF", fontSize: 22, fontWeight: "800" },
+  avatarImage: { width: 46, height: 46, borderRadius: 16 },
   mapPanel: { height: 285, backgroundColor: "#E5EAF1", borderRadius: 24, overflow: "hidden", marginBottom: 24 },
   mapAttribution: { position: "absolute", bottom: 5, left: 8, backgroundColor: "rgba(255,255,255,0.88)", paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 },
   mapAttributionText: { color: "#344054", fontSize: 8, fontWeight: "600" },
