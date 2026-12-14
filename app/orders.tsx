@@ -12,8 +12,8 @@ const MUTED = "#778197";
 
 type Order = {
   id: string;
-  captain_id: string | null;
-  order_type: "parcel" | "person";
+  driver_id: string | null;
+  order_type: "package" | "passenger";
   pickup_address: string;
   dropoff_address: string;
   pickup_lat: number;
@@ -47,7 +47,7 @@ export default function OrdersScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [captainDetails, setCaptainDetails] = useState<Record<string, CaptainDetails>>({});
-  const [packagePhotoUrls, setPackagePhotoUrls] = useState<Record<string, string>>({});
+  const [packagePhotoUrls, setPackagePhotoUrls] = useState<Record<string, { url: string; role: "customer" | "captain"; createdAt: string }[]>>({});
   const [ratedOrderIds, setRatedOrderIds] = useState<string[]>([]);
   const [ratingBusy, setRatingBusy] = useState<string | null>(null);
 
@@ -58,21 +58,42 @@ export default function OrdersScreen() {
       if (authError) throw authError;
       if (!auth.user) { router.replace("/login"); return; }
       const { data, error } = await supabase.from("delivery_orders")
-        .select("id,captain_id,order_type,pickup_address,pickup_lat,pickup_lng,dropoff_address,dropoff_lat,dropoff_lng,route_distance_km,fare_egp,payment_method,payment_status,package_photo_path,status,created_at")
+        .select("id,driver_id,order_type,pickup_address,pickup_lat,pickup_lng,dropoff_address,dropoff_lat,dropoff_lng,route_distance_km,fare_egp,payment_method,payment_status,package_photo_path,status,created_at")
         .eq("customer_id", auth.user.id)
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
       const nextOrders = (data ?? []) as Order[];
       setOrders(nextOrders);
-      const photoOrders = nextOrders.filter(order => Boolean(order.package_photo_path));
-      const photoResults = await Promise.all(photoOrders.map(async order => {
-        const { data: signed, error: signedError } = await supabase.storage
-          .from("forira-parcel-photos")
-          .createSignedUrl(order.package_photo_path!, 60 * 60);
-        return [order.id, signedError ? null : signed?.signedUrl ?? null] as const;
-      }));
-      setPackagePhotoUrls(Object.fromEntries(photoResults.filter((entry): entry is readonly [string, string] => Boolean(entry[1]))));
+      const orderIds = nextOrders.map(order => order.id);
+      const photoMap: Record<string, { url: string; role: "customer" | "captain"; createdAt: string }[]> = {};
+      for (const order of nextOrders) {
+        if (order.package_photo_path) {
+          const { data: signed } = await supabase.storage.from("forira-parcel-photos")
+            .createSignedUrl(order.package_photo_path, 60 * 60);
+          if (signed?.signedUrl) {
+            photoMap[order.id] = [{ url: signed.signedUrl, role: "customer", createdAt: order.created_at }];
+          }
+        }
+      }
+      if (orderIds.length) {
+        const { data: storedPhotos, error: photosError } = await supabase
+          .from("delivery_order_photos")
+          .select("id,order_id,uploader_role,storage_path,created_at")
+          .in("order_id", orderIds)
+          .order("created_at", { ascending: true });
+        if (photosError) throw photosError;
+        for (const photo of storedPhotos ?? []) {
+          const { data: signed } = await supabase.storage.from("forira-parcel-photos")
+            .createSignedUrl(photo.storage_path, 60 * 60);
+          if (signed?.signedUrl) {
+            const orderPhotos = photoMap[photo.order_id] ?? [];
+            orderPhotos.push({ url: signed.signedUrl, role: photo.uploader_role, createdAt: photo.created_at });
+            photoMap[photo.order_id] = orderPhotos;
+          }
+        }
+      }
+      setPackagePhotoUrls(photoMap);
       const completedIds = nextOrders.filter(o => o.status === "completed").map(o => o.id);
       if (completedIds.length) {
         const { data: ratings } = await supabase.from("captain_ratings").select("order_id").in("order_id", completedIds);
@@ -164,7 +185,7 @@ export default function OrdersScreen() {
           <View key={order.id} style={styles.card}>
             <View style={styles.cardTop}>
               <Text style={styles.fare}>{Number(order.fare_egp).toFixed(2)} جنيه</Text>
-              <Text style={styles.kind}>{order.order_type === "parcel" ? "توصيل طرد" : "توصيلة أفراد"}</Text>
+              <Text style={styles.kind}>{order.order_type === "package" ? "توصيل طرد" : "توصيلة أفراد"}</Text>
             </View>
             <View style={styles.statusRow}>
               <Text style={styles.status}>{statusLabels[order.status] ?? order.status}</Text>
@@ -172,14 +193,18 @@ export default function OrdersScreen() {
             </View>
             <Text style={styles.address}>● الاستلام: {order.pickup_address}</Text>
             <Text style={styles.address}>● الوجهة: {order.dropoff_address}</Text>
-            {order.package_photo_path ? (
+            {packagePhotoUrls[order.id]?.length ? (
               <View style={styles.photoAttachedBox}>
-                <Text style={styles.photoAttached}>صورة الطرد المرفقة</Text>
-                {packagePhotoUrls[order.id] ? (
-                  <Image source={{ uri: packagePhotoUrls[order.id] }} style={styles.packagePhotoPreview} resizeMode="cover" />
-                ) : (
-                  <Text style={styles.photoUnavailable}>الصورة محفوظة بشكل خاص، وتعذر تحميل المعاينة الآن.</Text>
-                )}
+                <Text style={styles.photoAttached}>صور الطرد وتوثيق الاستلام</Text>
+                <View style={{ flexDirection: "row-reverse", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+                  {packagePhotoUrls[order.id].map((photo, index) => (
+                    <View key={order.id + "-photo-" + index} style={{ alignItems: "flex-end" }}>
+                      <Image source={{ uri: photo.url }} style={styles.packagePhotoPreview} resizeMode="cover" />
+                      <Text style={styles.photoAttached}>{photo.role === "captain" ? "صورة الكابتن" : "صورة العميل"}</Text>
+                      <Text style={styles.photoUnavailable}>{new Date(photo.createdAt).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })}</Text>
+                    </View>
+                  ))}
+                </View>
               </View>
             ) : null}
             <View style={styles.bottomRow}>
@@ -191,7 +216,7 @@ export default function OrdersScreen() {
                 <Text style={styles.cancelText}>إلغاء الطلب</Text>
               </Pressable>
             ) : null}
-            {order.status === "completed" && order.captain_id ? (
+            {order.status === "completed" && order.driver_id ? (
               <View style={styles.ratingBox}>
                 {ratedOrderIds.includes(order.id) ? (
                   <Text style={styles.ratedText}>شكرًا، تم تسجيل تقييمك لهذا الكابتن</Text>
