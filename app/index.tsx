@@ -167,8 +167,8 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <View>
-            <Text style={styles.eyebrow}>أهلاً بيك في</Text>
+          <View style={styles.brandSide}>
+            <Text style={styles.eyebrow}>مشوارك أسهل وأسرع</Text>
             <Text style={styles.brand}>FORIRA</Text>
           </View>
           <Pressable onPress={() => router.push("/profile")} style={styles.avatar}>
@@ -176,6 +176,18 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
+        <View style={styles.welcomeBanner}>
+          <View style={styles.welcomeCopy}>
+            <Text style={styles.welcomeTitle}>رايح فين النهارده؟</Text>
+            <Text style={styles.welcomeSub}>اختار مكانك ووجهتك، وسيب الباقي علينا.</Text>
+          </View>
+          <View style={styles.welcomeIcon}><Text style={styles.welcomeIconText}>➤</Text></View>
+        </View>
+
+        <View style={styles.mapHeading}>
+          <Text style={styles.mapHeadingTitle}>حدد موقعك على الخريطة</Text>
+          <Text style={styles.mapHeadingHint}>اضغط على الخريطة لاختيار نقطة الاستلام أو الوصول</Text>
+        </View>
         <View style={styles.mapPanel}>
           <WebView
             ref={mapRef}
@@ -201,13 +213,14 @@ export default function HomeScreen() {
             onError={() => Alert.alert("تعذر تحميل الخريطة", "تأكد من اتصال الإنترنت وحاول مرة أخرى.")}
             style={{ flex: 1, backgroundColor: "#E8EDF5" }}
           />
-          <View style={styles.mapHint}><Text style={styles.mapHintText}>اضغط على الخريطة لتحديد {selecting === "pickup" ? "مكان الاستلام" : "الوجهة"}</Text></View>
+          <View style={styles.mapHint}><Text style={styles.mapHintText}>● {selecting === "pickup" ? "اختار مكان الاستلام" : "اختار وجهتك"}</Text></View>
           <Pressable style={styles.locateButton} onPress={useMyLocation} disabled={locating}>
-            {locating ? <ActivityIndicator color={NAVY} /> : <Text style={styles.locateIcon}>⌖</Text>}
+            {locating ? <ActivityIndicator color={NAVY} /> : <Text style={styles.locateIcon}>◎</Text>}
           </Pressable>
         </View>
+        <Text style={styles.locationStatus}>{locationMessage}</Text>
 
-        <Text style={styles.sectionTitle}>هتحتاج إيه النهارده؟</Text>
+        <Text style={styles.sectionTitle}>اختار الخدمة</Text>
         <View style={styles.typeRow}>
           <Pressable onPress={() => setOrderType("ride")} style={[styles.typeCard, orderType === "ride" && styles.typeSelected]}>
             <Text style={styles.typeIcon}>◉</Text>
@@ -242,8 +255,11 @@ export default function HomeScreen() {
           </View>
           {resolvingAddress ? <Text style={styles.resolving}>جاري تحديد اسم المكان...</Text> : null}
           <View style={styles.farePreview}>
-            <Text style={styles.fareLabel}>تعريفة فوريرا</Text>
-            <Text style={styles.fareValue}>١٥ + ٥ جنيه / كم</Text>
+            <View style={styles.fareIcon}><Text style={styles.fareIconText}>ج</Text></View>
+            <View style={styles.fareCopy}>
+              <Text style={styles.fareLabel}>تعريفة فوريرا الموحدة</Text>
+              <Text style={styles.fareValue}>١٥ جنيه فتح + ٥ جنيه / كم</Text>
+            </View>
           </View>
           <View style={styles.routeNotice}>
             <Text style={styles.routeNoticeText}>السعر النهائي والمسافة سيظهران بعد ربط حساب المسار الآمن على الخادم. لن نطلب منك إدخال المسافة يدويًا.</Text>
@@ -316,32 +332,45 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F4F6FA" },
-  content: { padding: 20, paddingBottom: 36 },
-  header: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
-  eyebrow: { color: MUTED, fontSize: 13, textAlign: "right" },
-  brand: { color: NAVY, fontSize: 27, fontWeight: "900", letterSpacing: 2, textAlign: "right" },
+  safe: { flex: 1, backgroundColor: "#F5F7FB" },
+  content: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 42 },
+  header: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
+  brandSide: { alignItems: "flex-end" },
+  eyebrow: { color: MUTED, fontSize: 11, textAlign: "right", fontWeight: "700" },
+  brand: { color: NAVY, fontSize: 28, fontWeight: "900", letterSpacing: 2, textAlign: "right" },
+  welcomeBanner: { backgroundColor: NAVY, borderRadius: 22, padding: 18, flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", marginBottom: 20, overflow: "hidden" },
+  welcomeCopy: { flex: 1, alignItems: "flex-end" },
+  welcomeTitle: { color: "#FFFFFF", fontSize: 19, fontWeight: "900", textAlign: "right" },
+  welcomeSub: { color: "#D4DCE9", fontSize: 11, marginTop: 6, textAlign: "right" },
+  welcomeIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: GOLD, alignItems: "center", justifyContent: "center", marginLeft: 12 },
+  welcomeIconText: { color: NAVY, fontSize: 23, fontWeight: "900" },
+  mapHeading: { alignItems: "flex-end", marginBottom: 10 },
+  mapHeadingTitle: { color: NAVY, fontSize: 16, fontWeight: "900" },
+  mapHeadingHint: { color: MUTED, fontSize: 10, marginTop: 4, textAlign: "right" },
   avatar: { width: 46, height: 46, borderRadius: 16, backgroundColor: NAVY, alignItems: "center", justifyContent: "center" },
   avatarText: { color: "#FFFFFF", fontSize: 22, fontWeight: "800" },
   avatarImage: { width: 46, height: 46, borderRadius: 16 },
-  mapPanel: { height: 285, backgroundColor: "#E5EAF1", borderRadius: 24, overflow: "hidden", marginBottom: 24 },
+  mapPanel: { height: 300, backgroundColor: "#E5EAF1", borderRadius: 23, overflow: "hidden", marginBottom: 8, borderWidth: 1, borderColor: "#E0E6EF", elevation: 3 },
   mapAttribution: { position: "absolute", bottom: 5, left: 8, backgroundColor: "rgba(255,255,255,0.88)", paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 },
   mapAttributionText: { color: "#344054", fontSize: 8, fontWeight: "600" },
-  mapHint: { position: "absolute", top: 12, left: 12, right: 58, backgroundColor: "#FFFFFF", borderRadius: 12, padding: 10, elevation: 3 },
-  mapHintText: { color: NAVY, fontSize: 11, fontWeight: "800", textAlign: "center" },
-  locateButton: { position: "absolute", right: 12, bottom: 14, width: 44, height: 44, borderRadius: 14, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 4 },
-  locateIcon: { color: BLUE, fontSize: 27, fontWeight: "900" },
-  sectionTitle: { color: NAVY, fontSize: 18, fontWeight: "800", textAlign: "right", marginBottom: 12 },
+  mapHint: { position: "absolute", top: 12, left: 12, right: 58, backgroundColor: "#FFFFFF", borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12, elevation: 3 },
+  mapHintText: { color: NAVY, fontSize: 11, fontWeight: "900", textAlign: "center" },
+  locateButton: { position: "absolute", right: 12, bottom: 14, width: 48, height: 48, borderRadius: 16, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", elevation: 5, borderWidth: 1, borderColor: "#E7EBF2" },
+  locateIcon: { color: BLUE, fontSize: 29, fontWeight: "900" },
+  locationStatus: { color: BLUE, textAlign: "right", fontSize: 10, fontWeight: "700", marginBottom: 18, marginTop: 2 },
+  sectionTitle: { color: NAVY, fontSize: 17, fontWeight: "900", textAlign: "right", marginBottom: 11 },
   typeRow: { flexDirection: "row-reverse", gap: 12, marginBottom: 20 },
-  typeCard: { flex: 1, backgroundColor: "#FFFFFF", borderRadius: 18, padding: 15, borderWidth: 1, borderColor: "#E5E9F0" },
-  typeSelected: { backgroundColor: NAVY, borderColor: NAVY },
+  typeCard: { flex: 1, backgroundColor: "#FFFFFF", borderRadius: 19, padding: 16, borderWidth: 1, borderColor: "#E5E9F0", minHeight: 106, elevation: 1 },
+  typeSelected: { backgroundColor: NAVY, borderColor: NAVY, elevation: 3 },
   typeIcon: { color: GOLD, fontSize: 24, textAlign: "right", marginBottom: 8 },
   typeTitle: { color: NAVY, fontWeight: "800", fontSize: 14, textAlign: "right" },
   typeTitleSelected: { color: "#FFFFFF" },
   typeSub: { color: MUTED, fontSize: 11, textAlign: "right", marginTop: 5 },
   typeSubSelected: { color: "#D5DCE8" },
-  bookingCard: { backgroundColor: "#FFFFFF", borderRadius: 22, padding: 17, borderWidth: 1, borderColor: "#E8EBF1" },
-  bookingTitle: { color: NAVY, fontSize: 17, fontWeight: "800", textAlign: "right", marginBottom: 12 },
+  bookingCard: { backgroundColor: "#FFFFFF", borderRadius: 23, padding: 18, borderWidth: 1, borderColor: "#E8EBF1", elevation: 2 },
+  bookingHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 13 },
+  bookingStep: { color: GOLD, fontSize: 12, fontWeight: "900", letterSpacing: 1 },
+  bookingTitle: { color: NAVY, fontSize: 17, fontWeight: "900", textAlign: "right" },
   pickButtons: { flexDirection: "row-reverse", gap: 8, marginBottom: 9 },
   pickButton: { flex: 1, paddingVertical: 10, borderRadius: 11, backgroundColor: "#F1F3F7", alignItems: "center" },
   pickButtonActive: { backgroundColor: NAVY },
@@ -353,9 +382,12 @@ const styles = StyleSheet.create({
   field: { flex: 1, color: NAVY, fontSize: 14, paddingVertical: 10 },
   fieldDivider: { height: 1, backgroundColor: "#EDF0F4", marginLeft: 22 },
   resolving: { color: BLUE, textAlign: "right", fontSize: 11, marginTop: 5 },
-  farePreview: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", backgroundColor: "#F4F6FA", borderRadius: 12, padding: 12, marginTop: 10 },
-  fareLabel: { color: MUTED, fontSize: 12, fontWeight: "700" },
-  fareValue: { color: NAVY, fontSize: 16, fontWeight: "900" },
+  farePreview: { flexDirection: "row-reverse", alignItems: "center", backgroundColor: "#F5F7FB", borderRadius: 15, padding: 13, marginTop: 12, gap: 11 },
+  fareIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: "#E9EEF6", alignItems: "center", justifyContent: "center" },
+  fareIconText: { color: BLUE, fontSize: 17, fontWeight: "900" },
+  fareCopy: { flex: 1, alignItems: "flex-end" },
+  fareLabel: { color: MUTED, fontSize: 10, fontWeight: "700" },
+  fareValue: { color: NAVY, fontSize: 14, fontWeight: "900", marginTop: 3 },
   routeNotice: { backgroundColor: "#F7F8FA", borderRadius: 12, padding: 11, marginTop: 10 },
   routeNoticeText: { color: MUTED, fontSize: 11, lineHeight: 18, textAlign: "right" },
   primaryButton: { backgroundColor: BLUE, minHeight: 50, borderRadius: 14, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 12 },
