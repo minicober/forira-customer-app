@@ -34,9 +34,10 @@ type CaptainDetails = { available: boolean; captain?: CaptainInfo; location?: { 
 const statusLabels: Record<string, string> = {
   pending: "في انتظار كابتن",
   accepted: "تم قبول الطلب",
-  at_pickup: "الكابتن وصل للاستلام",
+  arrived_pickup: "الكابتن وصل للاستلام",
   picked_up: "الرحلة بدأت",
   in_progress: "الرحلة جارية",
+  delivered: "تم التسليم",
   completed: "مكتمل",
   cancelled: "ملغي",
   expired: "انتهت المهلة"
@@ -94,12 +95,12 @@ export default function OrdersScreen() {
         }
       }
       setPackagePhotoUrls(photoMap);
-      const completedIds = nextOrders.filter(o => o.status === "completed").map(o => o.id);
+      const completedIds = nextOrders.filter(o => o.status === "delivered" || o.status === "completed").map(o => o.id);
       if (completedIds.length) {
         const { data: ratings } = await supabase.from("captain_ratings").select("order_id").in("order_id", completedIds);
         setRatedOrderIds((ratings ?? []).map((r: { order_id: string }) => r.order_id));
       } else setRatedOrderIds([]);
-      const active = nextOrders.filter(o => ["accepted", "at_pickup", "picked_up", "in_progress"].includes(o.status));
+      const active = nextOrders.filter(o => ["accepted", "arrived_pickup", "picked_up", "arrived_dropoff"].includes(o.status));
       const details = await Promise.all(active.map(async order => {
         const { data: detail } = await supabase.rpc("get_customer_order_captain_details", { p_order_id: order.id });
         return [order.id, (detail ?? { available: false }) as CaptainDetails] as const;
@@ -209,14 +210,14 @@ export default function OrdersScreen() {
             ) : null}
             <View style={styles.bottomRow}>
               <Text style={styles.meta}>{Number(order.route_distance_km).toFixed(2)} كم</Text>
-              <Text style={styles.meta}>{order.payment_method === "instapay" ? "InstaPay" : "كاش"} · {order.payment_status === "confirmed" ? "تم تأكيد الدفع" : order.payment_status === "customer_reported_sent" ? "تم الإبلاغ عن التحويل" : order.payment_status === "rejected" ? "التحويل لم يتم تأكيده" : "لم يُسدد بعد"}</Text>
+              <Text style={styles.meta}>{order.payment_method === "instapay" ? "InstaPay" : "كاش"} · {order.payment_status === "paid" ? "تم تأكيد الدفع" : order.payment_status === "customer_reported_sent" ? "تم الإبلاغ عن التحويل" : order.payment_status === "rejected" ? "التحويل لم يتم تأكيده" : "لم يُسدد بعد"}</Text>
             </View>
             {order.status === "pending" ? (
               <Pressable style={styles.cancelButton} onPress={() => confirmCancel(order.id)}>
                 <Text style={styles.cancelText}>إلغاء الطلب</Text>
               </Pressable>
             ) : null}
-            {order.status === "completed" && order.driver_id ? (
+            {(order.status === "delivered" || order.status === "completed") && order.driver_id ? (
               <View style={styles.ratingBox}>
                 {ratedOrderIds.includes(order.id) ? (
                   <Text style={styles.ratedText}>شكرًا، تم تسجيل تقييمك لهذا الكابتن</Text>
