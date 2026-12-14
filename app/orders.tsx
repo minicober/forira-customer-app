@@ -28,7 +28,7 @@ type Order = {
   status: string;
   created_at: string;
 };
-type CaptainInfo = { full_name: string | null; phone: string | null; avatar_path: string | null; rating: number | null; trips_count: number | null; instapay_handle: string | null };
+type CaptainInfo = { full_name: string | null; phone: string | null; avatar_url: string | null; rating: number | null; trips_count: number | null; instapay_handle: string | null };
 type CaptainDetails = { available: boolean; captain?: CaptainInfo; location?: { latitude: number; longitude: number; heading: number | null; updated_at: string } | null; route_polyline?: string | null };
 
 const statusLabels: Record<string, string> = {
@@ -240,8 +240,8 @@ export default function OrdersScreen() {
               <View style={styles.captainCard}>
                 <Text style={styles.captainHeading}>بيانات الكابتن</Text>
                 <View style={styles.captainIdentity}>
-                  {captainDetails[order.id].captain?.avatar_path ? (
-                    <Image source={{ uri: supabase.storage.from("forira-avatars").getPublicUrl(captainDetails[order.id].captain!.avatar_path!).data.publicUrl }} style={styles.captainAvatar} />
+                  {captainDetails[order.id].captain?.avatar_url ? (
+                    <Image source={{ uri: captainDetails[order.id].captain!.avatar_url! }} style={styles.captainAvatar} />
                   ) : <View style={styles.captainAvatarFallback}><Text style={styles.captainAvatarLetter}>ف</Text></View>}
                   <View style={styles.captainIdentityText}>
                     <Text style={styles.captainName}>{captainDetails[order.id].captain?.full_name || "كابتن فوريرا"}</Text>
