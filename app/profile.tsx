@@ -88,7 +88,7 @@ export default function ProfileScreen() {
       if (uploadError) throw uploadError;
       const { data: urlData } = supabase.storage.from("forira-avatars").getPublicUrl(path);
       const { error: updateError } = await supabase.from("profiles").update({
-        avatar_path: path, avatar_url: urlData.publicUrl, updated_at: new Date().toISOString()
+        avatar_path: path, avatar_url: urlData.publicUrl
       }).eq("id", auth.user.id);
       if (updateError) throw updateError;
       setProfile(current => ({ ...current, avatar_path: path }));
@@ -106,7 +106,7 @@ export default function ProfileScreen() {
       if (authError) throw authError;
       if (!auth.user) throw new Error("سجل الدخول أولاً.");
       const { error } = await supabase.from("profiles").update({
-        full_name: name.trim(), updated_at: new Date().toISOString()
+        full_name: name.trim()
       }).eq("id", auth.user.id);
       if (error) throw error;
       setProfile(current => ({ ...current, full_name: name.trim() }));
