@@ -183,7 +183,7 @@ export default function OrdersScreen() {
     Alert.alert("إلغاء الطلب", "هل تريد إلغاء الطلب؟", [
       { text: "رجوع", style: "cancel" },
       { text: "إلغاء الطلب", style: "destructive", onPress: async () => {
-        const { data, error } = await supabase.rpc("cancel_customer_pending_order", { p_order_id: orderId });
+        const { data, error } = await supabase.rpc("forira_cancel_pending_order", { p_order_id: orderId });
         if (error) {
           Alert.alert("تعذر الإلغاء", "قد يكون الكابتن قبل الطلب بالفعل. حدّث الحالة وحاول مرة أخرى.");
           return;
