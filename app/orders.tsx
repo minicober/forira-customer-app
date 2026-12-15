@@ -44,6 +44,35 @@ const statusLabels: Record<string, string> = {
   expired: "انتهت المهلة"
 };
 
+function buildTrackingMapHtml(order: Order, details: CaptainDetails): string {
+  const location = details.location;
+  if (!location) return "<html><body></body></html>";
+  const mapData = JSON.stringify({
+    pickup: [Number(order.pickup_lat), Number(order.pickup_lng)],
+    dropoff: [Number(order.dropoff_lat), Number(order.dropoff_lng)],
+    captain: [Number(location.latitude), Number(location.longitude)],
+    route: decodePolyline(details.route_polyline ?? "")
+  });
+  return `<!doctype html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>html,body,#map{height:100%;width:100%;margin:0}</style></head>
+<body><div id="map"></div>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const data = ${mapData};
+const map = L.map("map");
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+const routePoints = (data.route || []).map(p => [p.latitude,p.longitude]);
+if (routePoints.length > 1) L.polyline(routePoints,{color:"#315A91",weight:5,opacity:0.9}).addTo(map);
+L.marker(data.pickup).addTo(map).bindPopup("مكان الاستلام");
+L.marker(data.dropoff).addTo(map).bindPopup("الوجهة");
+L.marker(data.captain).addTo(map).bindPopup("موقع الكابتن");
+const bounds = [data.pickup,data.dropoff,data.captain,...routePoints];
+map.fitBounds(L.latLngBounds(bounds),{padding:[24,24],maxZoom:16});
+</script></body></html>`;
+}
+
 export default function OrdersScreen() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -278,7 +307,7 @@ export default function OrdersScreen() {
                         originWhitelist={["https://*", "http://*", "about:"]}
                         javaScriptEnabled
                         domStorageEnabled
-                        source={{ html: "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css\"><style>html,body,#map{height:100%;margin:0}</style></head><body><div id=\"map\"></div><script src=\"https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js\"></script><script>const pts=" + JSON.stringify([{latitude:0,longitude:0}]) + ";const route=" + JSON.stringify(decodePolyline(captainDetails[order.id].route_polyline ?? "")) + ";const all=[[order.pickup_lat,order.pickup_lng],[order.dropoff_lat,order.dropoff_lng],[captainDetails[order.id].location!.latitude,captainDetails[order.id].location!.longitude]].concat(route.map(p=>[p.latitude,p.longitude]));const map=L.map(\"map\").fitBounds(all);L.tileLayer(\"https://tile.openstreetmap.org/{z}/{x}/{y}.png\").addTo(map);L.polyline(route.map(p=>[p.latitude,p.longitude]),{color:\"#315A91\",weight:5}).addTo(map);L.marker(all[0]).addTo(map).bindPopup(\"الاستلام\");L.marker(all[1]).addTo(map).bindPopup(\"الوجهة\");L.marker(all[2]).addTo(map).bindPopup(\"الكابتن\");</script></body></html>" }}
+                        source={{ html: buildTrackingMapHtml(order, captainDetails[order.id]) }}
                         style={StyleSheet.absoluteFill}
                       />            
                     </View>
