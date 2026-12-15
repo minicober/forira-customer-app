@@ -6,8 +6,8 @@ import { router, useFocusEffect } from "expo-router";
 import { ActivityIndicator, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View, Alert } from "react-native";
 import { supabase } from "../src/lib/supabase";
 
-const NAVY = "#101C35";
-const BLUE = "#315A91";
+const NAVY = "#111111";
+const BLUE = "#B88900";
 const MUTED = "#778197";
 
 type Order = {
