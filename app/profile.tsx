@@ -8,9 +8,9 @@ import {
 import { supabase } from "../src/lib/supabase";
 import { decode } from "base64-arraybuffer";
 
-const NAVY = "#101C35";
-const BLUE = "#315A91";
-const MUTED = "#778197";
+const NAVY = "#111111";
+const BLUE = "#B88900";
+const MUTED = "#707070";
 
 type ProfileData = { full_name: string | null; phone: string | null; email: string | null; avatar_path: string | null };
 
@@ -164,13 +164,13 @@ const styles = StyleSheet.create({
   avatar: { width: 112, height: 112, borderRadius: 56, backgroundColor: NAVY, alignItems: "center", justifyContent: "center" },
   avatarLetter: { color: "#FFFFFF", fontSize: 42, fontWeight: "900" },
   camera: { position: "absolute", bottom: 0, right: 0, width: 34, height: 34, borderRadius: 17, backgroundColor: BLUE, borderWidth: 3, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
-  cameraText: { color: "#FFFFFF", fontSize: 20, fontWeight: "800" },
+  cameraText: { color: "#111111", fontSize: 20, fontWeight: "800" },
   hint: { color: MUTED, fontSize: 12, textAlign: "center", marginBottom: 22 },
   label: { color: NAVY, fontSize: 13, fontWeight: "800", textAlign: "right", marginTop: 13, marginBottom: 7 },
   input: { minHeight: 48, borderWidth: 1, borderColor: "#E2E7EF", borderRadius: 13, paddingHorizontal: 14, color: NAVY, backgroundColor: "#FBFCFE" },
   readonly: { minHeight: 46, borderRadius: 13, backgroundColor: "#F4F6FA", color: MUTED, textAlign: "right", textAlignVertical: "center", paddingHorizontal: 14, paddingVertical: 13 },
   button: { backgroundColor: BLUE, borderRadius: 14, minHeight: 50, alignItems: "center", justifyContent: "center", marginTop: 22 },
-  buttonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "800" },
+  buttonText: { color: "#111111", fontSize: 14, fontWeight: "800" },
   disabled: { opacity: 0.65 },
   logout: { alignItems: "center", padding: 18, marginTop: 12 },
   logoutText: { color: "#9B3940", fontSize: 14, fontWeight: "800" }

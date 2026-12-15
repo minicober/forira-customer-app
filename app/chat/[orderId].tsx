@@ -8,9 +8,9 @@ type Message = {
   id: string; order_id: string; sender_id: string; body: string | null;
   media_kind: "text" | "voice"; voice_url: string | null; created_at: string;
 };
-const NAVY = "#101C35";
-const BLUE = "#315A91";
-const MUTED = "#778197";
+const NAVY = "#111111";
+const BLUE = "#B88900";
+const MUTED = "#707070";
 const VOICE_BUCKET = "forira-chat";
 
 export default function OrderChatScreen() {
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, maxHeight: 100, minHeight: 43, backgroundColor: "#F4F6FA", borderRadius: 13, paddingHorizontal: 10, paddingVertical: 10, color: NAVY },
   send: { backgroundColor: BLUE, borderRadius: 11, paddingHorizontal: 11, paddingVertical: 13 },
   mic: { backgroundColor: NAVY, borderRadius: 11, paddingHorizontal: 10, paddingVertical: 13 },
-  voiceSend: { backgroundColor: "#526783", borderRadius: 11, paddingHorizontal: 9, paddingVertical: 13 },
+  voiceSend: { backgroundColor: "#333333", borderRadius: 11, paddingHorizontal: 9, paddingVertical: 13 },
   sendText: { color: "#FFFFFF", fontWeight: "900", fontSize: 11 },
   recording: { color: "#B45309", textAlign: "center", padding: 8, fontWeight: "700" },
   disabled: { opacity: 0.4 }

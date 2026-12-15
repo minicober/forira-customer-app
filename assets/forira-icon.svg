@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE45C"/><stop offset=".55" stop-color="#FFC400"/><stop offset="1" stop-color="#E89B00"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#292929"/><stop offset="1" stop-color="#050505"/></linearGradient>
+</defs>
+<rect width="1024" height="1024" rx="220" fill="url(#shine)"/>
+<path d="M140 730 Q300 650 445 690" fill="none" stroke="url(#gold)" stroke-width="26" stroke-linecap="round"/>
+<path d="M115 790 Q300 735 420 760" fill="none" stroke="#F8B900" stroke-width="15" stroke-linecap="round"/>
+<path d="M250 160 C170 160 115 222 115 300 C115 395 250 535 250 535 S385 395 385 300 C385 222 330 160 250 160Z" fill="url(#gold)"/>
+<circle cx="250" cy="300" r="55" fill="#111"/>
+<path d="M560 290 L675 250 L745 315 L700 395 L590 405 L535 355Z" fill="url(#gold)" stroke="#111" stroke-width="18" stroke-linejoin="round"/>
+<path d="M470 510 L560 420 Q600 380 650 410 L740 480 Q780 510 830 500 L870 555 Q835 610 765 590 L680 555 L625 655 L500 665 L430 610Z" fill="url(#gold)" stroke="#111" stroke-width="20" stroke-linejoin="round"/>
+<path d="M660 350 Q690 270 765 275 Q825 280 835 350 L795 405 Q735 420 690 385Z" fill="#151515" stroke="url(#gold)" stroke-width="20"/>
+<path d="M720 310 L810 355 L790 390 L705 350Z" fill="#F4F4F4"/>
+<path d="M445 625 L350 670 L305 735 L390 760 L510 710 L585 730 L660 700 L615 650Z" fill="url(#gold)" stroke="#111" stroke-width="18" stroke-linejoin="round"/>
+<path d="M620 650 L745 640 L825 680 L885 675 L900 720 L815 745 L710 725Z" fill="url(#gold)" stroke="#111" stroke-width="18" stroke-linejoin="round"/>
+<circle cx="390" cy="755" r="104" fill="#101010" stroke="url(#gold)" stroke-width="28"/>
+<circle cx="390" cy="755" r="48" fill="none" stroke="#F8C400" stroke-width="18"/>
+<circle cx="820" cy="755" r="104" fill="#101010" stroke="url(#gold)" stroke-width="28"/>
+<circle cx="820" cy="755" r="48" fill="none" stroke="#F8C400" stroke-width="18"/>
+<path d="M530 730 Q640 795 735 755 L775 715" fill="none" stroke="#FFC400" stroke-width="28" stroke-linecap="round"/>
+<path d="M725 535 L845 565 L900 615" fill="none" stroke="#F5F5F5" stroke-width="18" stroke-linecap="round"/>
+</svg>

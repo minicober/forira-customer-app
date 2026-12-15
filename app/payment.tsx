@@ -7,9 +7,9 @@ import { decodePolyline } from "../src/lib/polyline";
 import * as ImagePicker from "expo-image-picker";
 import { decode } from "base64-arraybuffer";
 
-const NAVY = "#101C35";
-const BLUE = "#315A91";
-const GOLD = "#C9A96E";
+const NAVY = "#111111";
+const BLUE = "#B88900";
+const GOLD = "#F4C400";
 const MUTED = "#778197";
 
 type Method = "cash" | "instapay";

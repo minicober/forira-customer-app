@@ -3,7 +3,7 @@ name: Build FORIRA Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, "redesign/uber-style-customer"]
     paths:
       - "app/**"
       - "src/**"
@@ -38,6 +38,12 @@ jobs:
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Install image renderer
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
+
+      - name: Render Android app icon
+        run: convert -background none assets/forira-icon.svg -resize 1024x1024 -gravity center -extent 1024x1024 assets/icon.png
 
       - name: Generate Android project
         env:

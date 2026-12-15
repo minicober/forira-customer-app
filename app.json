@@ -31,7 +31,11 @@
     ],
     "android": {
       "package": "com.forira.customer",
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#080808"
+      }
     },
     "experiments": {
       "typedRoutes": true
