@@ -51,7 +51,7 @@ export default function HomeScreen() {
   const [orderType, setOrderType] = useState<"ride" | "delivery">("ride");
   const [pickup, setPickup] = useState("");
   const [placeQuery, setPlaceQuery] = useState("");
-  const [placeSuggestions, setPlaceSuggestions] = useState<Array<{display_name:string;lat:string;lon:string}>>([]);
+  const [placeSuggestions, setPlaceSuggestions] = useState<Array<{label:string;lat:number;lng:number}>>([]);
   const [searchingPlaces, setSearchingPlaces] = useState(false);
   const [destination, setDestination] = useState("");
   const [pickupPoint, setPickupPoint] = useState<Point | null>(null);
@@ -141,11 +141,10 @@ export default function HomeScreen() {
     const timer = setTimeout(async () => {
       setSearchingPlaces(true);
       try {
-        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=eg&q=${encodeURIComponent(query)}`;
-        const response = await fetch(url, { headers: { "Accept-Language": "ar,en" } });
-        if (!response.ok) throw new Error("PLACE_SEARCH_FAILED");
-        const results = await response.json();
-        if (active) setPlaceSuggestions(Array.isArray(results) ? results : []);
+        const { data, error } = await supabase.functions.invoke("address-suggest", { body: { query } });
+        if (error) throw error;
+        const results = Array.isArray(data?.suggestions) ? data.suggestions : [];
+        if (active) setPlaceSuggestions(results);
       } catch {
         if (active) setPlaceSuggestions([]);
       } finally { if (active) setSearchingPlaces(false); }
@@ -153,11 +152,11 @@ export default function HomeScreen() {
     return () => { active = false; clearTimeout(timer); };
   }, [placeQuery]);
 
-  function choosePlace(item: {display_name:string;lat:string;lon:string}) {
-    const point = { latitude: Number(item.lat), longitude: Number(item.lon) };
+  function choosePlace(item: {label:string;lat:number;lng:number}) {
+    const point = { latitude: Number(item.lat), longitude: Number(item.lng) };
     if (!Number.isFinite(point.latitude) || !Number.isFinite(point.longitude)) return;
-    if (selecting === "pickup") { setPickupPoint(point); setPickup(item.display_name); }
-    else { setDestinationPoint(point); setDestination(item.display_name); }
+    if (selecting === "pickup") { setPickupPoint(point); setPickup(item.label); }
+    else { setDestinationPoint(point); setDestination(item.label); }
     mapRef.current?.postMessage(JSON.stringify({ type: "center", kind: selecting, ...point }));
     setPlaceQuery(""); setPlaceSuggestions([]);
   }
@@ -239,7 +238,7 @@ export default function HomeScreen() {
         <View style={styles.searchWrap}>
           <TextInput value={placeQuery} onChangeText={setPlaceQuery} placeholder={selecting === "pickup" ? "ابحث عن مكان الاستلام أو اسم الشارع" : "ابحث عن الوجهة أو اسم المكان"} placeholderTextColor="#929BAD" style={styles.searchInput} textAlign="right" />
           {searchingPlaces ? <ActivityIndicator size="small" color={BLUE} style={styles.searchSpinner} /> : null}
-          {placeSuggestions.length > 0 ? <View style={styles.suggestionsBox}>{placeSuggestions.map((item, index) => <Pressable key={`${item.lat}-${item.lon}-${index}`} style={styles.suggestionRow} onPress={() => choosePlace(item)}><Text style={styles.suggestionText}>{item.display_name}</Text></Pressable>)}</View> : null}
+          {placeSuggestions.length > 0 ? <View style={styles.suggestionsBox}>{placeSuggestions.map((item, index) => <Pressable key={`${item.lat}-${item.lng}-${index}`} style={styles.suggestionRow} onPress={() => choosePlace(item)}><Text style={styles.suggestionText}>{item.label}</Text></Pressable>)}</View> : null}
         </View>
         <View style={styles.mapPanel}>
           <WebView
