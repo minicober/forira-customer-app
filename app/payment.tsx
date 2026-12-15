@@ -65,6 +65,10 @@ export default function PaymentScreen() {
       Alert.alert("وصف الطرد مطلوب", "اكتب وصفًا مختصرًا للطرد قبل تأكيد الطلب.");
       return;
     }
+    if (params.orderType === "delivery" && !packagePhoto) {
+      Alert.alert("صورة الطرد مطلوبة", "صوّر الطرد أو اختر صورة واضحة له قبل إنشاء طلب التوصيل.");
+      return;
+    }
     setSubmitting(true);
     try {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -157,7 +161,7 @@ export default function PaymentScreen() {
           <View style={styles.packageCard}>
             <Text style={styles.packageLabel}>وصف الطرد</Text>
             <TextInput value={packageDescription} onChangeText={setPackageDescription} placeholder="مثال: مستندات، ملابس، صندوق صغير..." placeholderTextColor="#929BAD" style={styles.packageInput} textAlign="right" multiline />
-            <Text style={styles.photoHint}>صورة الطرد (اختياري)</Text>
+            <Text style={styles.photoHint}>صورة الطرد (مطلوبة قبل تأكيد الطلب)</Text>
             <View style={styles.photoActions}>
               <Pressable style={styles.photoButton} onPress={() => void choosePackagePhoto("camera")}>
                 <Text style={styles.photoButtonText}>تصوير الطرد</Text>
