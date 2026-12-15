@@ -16,9 +16,9 @@ import {
   Image,
 } from "react-native";
 
-const NAVY = "#101C35";
-const BLUE = "#315A91";
-const GOLD = "#C9A96E";
+const NAVY = "#12343B";
+const BLUE = "#087F8C";
+const GOLD = "#F4B740";
 const MUTED = "#778197";
 const MAP_HTML = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>html,body,#map{height:100%;width:100%;margin:0;padding:0;background:#e8edf5}.leaflet-control-attribution{font-size:8px}#status{position:absolute;z-index:1000;top:45%;left:8px;right:8px;text-align:center;background:#fff;color:#101c35;padding:12px;border-radius:10px;font:14px sans-serif;box-shadow:0 2px 8px #0002}</style></head><body><div id="map"></div><div id="status">جاري تحميل الخريطة...</div><script>
 function send(type,extra){try{window.ReactNativeWebView.postMessage(JSON.stringify(Object.assign({type},extra||{})));}catch(_){ }}
@@ -64,6 +64,7 @@ export default function HomeScreen() {
   const [locationMessage, setLocationMessage] = useState("جاري تحديد موقعك تلقائيًا...");
   const [currentPoint, setCurrentPoint] = useState<Point | null>(null);
   const mapRef = useRef<WebView>(null);
+  const addressRequestRef = useRef(0);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -168,21 +169,24 @@ export default function HomeScreen() {
     if (destinationPoint) mapRef.current?.postMessage(JSON.stringify({ type: "pin", kind: "destination", ...destinationPoint }));
   }, [destinationPoint]);
 
-  async function setPointFromMap(point: Point) {
-    if (selecting === "pickup") setPickupPoint(point);
+  async function setPointFromMap(point: Point, kind: "pickup" | "destination" = selecting) {
+    const requestId = ++addressRequestRef.current;
+    if (kind === "pickup") setPickupPoint(point);
     else setDestinationPoint(point);
     setResolvingAddress(true);
+    const fallback = `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`;
     try {
       const parts = await Location.reverseGeocodeAsync(point);
-      const address = addressFromParts(parts) || `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`;
-      if (selecting === "pickup") setPickup(address);
+      const address = addressFromParts(parts) || fallback;
+      if (requestId !== addressRequestRef.current) return;
+      if (kind === "pickup") setPickup(address);
       else setDestination(address);
     } catch {
-      const coords = `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`;
-      if (selecting === "pickup") setPickup(coords);
-      else setDestination(coords);
+      if (requestId !== addressRequestRef.current) return;
+      if (kind === "pickup") setPickup(fallback);
+      else setDestination(fallback);
     } finally {
-      setResolvingAddress(false);
+      if (requestId === addressRequestRef.current) setResolvingAddress(false);
     }
   }
 
@@ -194,11 +198,12 @@ export default function HomeScreen() {
         Alert.alert("إذن الموقع مطلوب", "اسمح لفوريرا بالوصول إلى موقعك أثناء استخدام التطبيق.");
         return;
       }
+      const kind = selecting;
       const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: true });
       const point = { latitude: current.coords.latitude, longitude: current.coords.longitude };
       setCurrentPoint(point);
-      mapRef.current?.postMessage(JSON.stringify({ type: "center", kind: selecting, ...point }));
-      await setPointFromMap(point);
+      mapRef.current?.postMessage(JSON.stringify({ type: "center", kind, ...point }));
+      await setPointFromMap(point, kind);
     } catch {
       Alert.alert("تعذر تحديد الموقع", "تأكد من تشغيل GPS ثم حاول مرة أخرى.");
     } finally {
@@ -254,7 +259,7 @@ export default function HomeScreen() {
                 }
                 if (message.type === "map_error") setLocationMessage("الخريطة لم تفتح. تحقق من الإنترنت.");
                 if (message.type === "point" && Number.isFinite(message.latitude) && Number.isFinite(message.longitude)) {
-                  void setPointFromMap({ latitude: message.latitude, longitude: message.longitude });
+                  void setPointFromMap({ latitude: message.latitude, longitude: message.longitude }, selecting);
                 }
               } catch { Alert.alert("مشكلة في الخريطة", "تعذر قراءة الموقع المحدد. حاول مرة أخرى."); }
             }}
@@ -404,7 +409,7 @@ const styles = StyleSheet.create({
   suggestionsBox: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E2E7EF", borderRadius: 12, marginTop: 4, overflow: "hidden", elevation: 5 },
   suggestionRow: { paddingHorizontal: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: "#EDF0F4" },
   suggestionText: { color: NAVY, fontSize: 12, textAlign: "right", lineHeight: 18 },
-  mapPanel: { height: 300, backgroundColor: "#E5EAF1", borderRadius: 23, overflow: "hidden", marginBottom: 8, borderWidth: 1, borderColor: "#E0E6EF", elevation: 3 },
+  mapPanel: { height: 340, backgroundColor: "#E5EAF1", borderRadius: 23, overflow: "hidden", marginBottom: 8, borderWidth: 1, borderColor: "#E0E6EF", elevation: 3 },
   mapAttribution: { position: "absolute", bottom: 5, left: 8, backgroundColor: "rgba(255,255,255,0.88)", paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 },
   mapAttributionText: { color: "#344054", fontSize: 8, fontWeight: "600" },
   mapHint: { position: "absolute", top: 12, left: 12, right: 58, backgroundColor: "#FFFFFF", borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12, elevation: 3 },
