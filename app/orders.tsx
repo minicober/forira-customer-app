@@ -130,7 +130,7 @@ export default function OrdersScreen() {
         const { data: ratings } = await supabase.from("driver_ratings").select("order_id").in("order_id", completedIds);
         setRatedOrderIds((ratings ?? []).map((r: { order_id: string }) => r.order_id));
       } else setRatedOrderIds([]);
-      const active = nextOrders.filter(o => ["accepted", "arrived_pickup", "picked_up", "arrived_dropoff"].includes(o.status));
+      const active = nextOrders.filter(o => ["accepted", "arrived_pickup", "picked_up", "in_progress", "arrived_dropoff"].includes(o.status));
       const details = await Promise.all(active.map(async order => {
         const { data: detail } = await supabase.rpc("get_customer_order_captain_details", { p_order_id: order.id });
         return [order.id, (detail ?? { available: false }) as CaptainDetails] as const;
