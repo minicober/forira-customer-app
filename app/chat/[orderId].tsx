@@ -11,7 +11,7 @@ type Message = {
 const NAVY = "#101C35";
 const BLUE = "#315A91";
 const MUTED = "#778197";
-const VOICE_BUCKET = "forira-chat-voice";
+const VOICE_BUCKET = "forira-chat";
 
 export default function OrderChatScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
@@ -48,7 +48,7 @@ export default function OrderChatScreen() {
     void load(true);
     void setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
     const channel = supabase.channel("forira-chat-" + orderId)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages", filter: "order_id=eq." + orderId }, () => {
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "order_messages", filter: "order_id=eq." + orderId }, () => {
         void load(false);
       })
       .subscribe();
