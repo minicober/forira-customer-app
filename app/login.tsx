@@ -3,9 +3,9 @@ import { SafeAreaView, ScrollView, View, Text, TextInput, Pressable, StyleSheet,
 import { router } from "expo-router";
 import { supabase } from "../src/lib/supabase";
 
-const NAVY = "#101C35";
-const BLUE = "#315A91";
-const GOLD = "#C9A96E";
+const NAVY = "#111111";
+const BLUE = "#B88900";
+const GOLD = "#F4C400";
 const MUTED = "#778197";
 
 type Mode = "login" | "signup";
@@ -175,8 +175,8 @@ const styles = StyleSheet.create({
   back: { alignSelf: "flex-start", paddingVertical: 8, paddingHorizontal: 5 },
   backText: { color: BLUE, fontWeight: "800", fontSize: 13 },
   hero: { backgroundColor: NAVY, borderRadius: 24, paddingVertical: 25, paddingHorizontal: 20, alignItems: "center", marginTop: 8, marginBottom: 24, elevation: 3 },
-  brandMark: { width: 58, height: 58, borderRadius: 19, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
-  markText: { color: GOLD, fontSize: 30, fontWeight: "900" },
+  brandMark: { width: 58, height: 58, borderRadius: 19, backgroundColor: GOLD, alignItems: "center", justifyContent: "center" },
+  markText: { color: NAVY, fontSize: 30, fontWeight: "900" },
   brand: { color: "#FFFFFF", fontSize: 23, fontWeight: "900", letterSpacing: 2, textAlign: "center", marginTop: 10 },
   heroTagline: { color: "#D8E0EC", fontSize: 11, fontWeight: "700", marginTop: 6 },
   title: { color: NAVY, fontSize: 24, fontWeight: "900", textAlign: "right", marginTop: 2 },
